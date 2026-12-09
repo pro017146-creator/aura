@@ -57,6 +57,11 @@ main { position: relative; z-index: 3; }
 .hero__title {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
 }
+/* the photograph settles into paper at the bottom, so the small type is read on calm ground */
+.hero::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 42%; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(239, 232, 222, 0), rgba(239, 232, 222, 0.55) 45%, rgba(239, 232, 222, 0.94));
+}
 .hero__note {
   position: absolute; left: var(--pad); bottom: 9vh; width: min(360px, 80vw);
 }
@@ -117,6 +122,8 @@ em { font-style: italic; }
   grid-row: 1; grid-column: 2; justify-self: center;
   width: min(86svh, 100%); aspect-ratio: 1; cursor: grab; touch-action: pan-y;
 }
+/* the render's own soft vignette must not show as a square edge */
+.flacon__canvas { -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent); mask-image: radial-gradient(closest-side, #000 82%, transparent); }
 .flacon__canvas:active { cursor: grabbing; }
 .flacon__title { margin: 0 0 40px; }
 .specs { list-style: none; padding: 0; max-width: 46ch; }
@@ -173,7 +180,6 @@ em { font-style: italic; }
 
 /* editorial body: the story is set in the serif, mono is kept for labels and data */
 .page__text { font: 300 clamp(19px, 1.45vw, 23px)/1.4 var(--serif); max-width: 30ch; }
-.lede { font: 300 21px/1.35 var(--serif); }
 
 /* noon: the page turns into a low band of paper; the photograph rises and the flacon stands on its edge */
 @media (min-width: 761px) {

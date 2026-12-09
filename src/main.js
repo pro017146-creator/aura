@@ -145,7 +145,7 @@ const turn = (() => {
         seqs.turn = f;
         // the section takes the exact paper tone of the render, so the frame has no visible edge
         const probe = document.createElement('canvas').getContext('2d');
-        probe.drawImage(f[0], 0, 0, 1, 1);
+        probe.drawImage(f[0], 0, 0, 16, 16, 0, 0, 1, 1); // a corner of empty paper
         const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
         document.documentElement.style.setProperty('--turn-bg', `rgb(${r} ${g} ${b})`);
       }).catch(() => {});
@@ -162,7 +162,7 @@ function tick(t) {
     sun.pos += (sun.target - sun.pos) * (reduced ? 1 : 0.06);
   }
   // phone: the page covers the lower half in every chapter; desktop: only noon's paper band
-  lift = current === 'mobile' ? day.mix * 0.2 : day.mix * 0.1 * Math.max(0, 1 - Math.abs(day.progress - 0.5) / 0.22);
+  lift = current === 'mobile' ? day.mix * 0.13 : day.mix * 0.1 * Math.max(0, 1 - Math.abs(day.progress - 0.5) / 0.22);
   if (day.mix < 1) drawSeq(ctx, seqs.hero, sun.pos, 1);
   if (day.mix > 0 && !drawSeq(ctx, seqs.day, day.progress * (DAY_N - 1), day.mix)) {
     drawSeq(ctx, seqs.hero, sun.pos, 1); // day frames not loaded yet

@@ -132,6 +132,20 @@ em { font-style: italic; }
 .specs span { color: var(--ink-soft); }
 .flacon__hint { margin-top: 28px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); }
 
+/* ---------------- the last light ---------------- */
+.finale { position: relative; height: 260vh; background: var(--fin-bg, #8a6248); }
+.finale__stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.finale__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.finale__line {
+  position: absolute; left: var(--pad); bottom: 9vh; margin: 0;
+  font: 300 clamp(30px, 3.4vw, 54px)/1.02 var(--serif); color: var(--paper); opacity: 0;
+}
+/* desktop: the picture starts under the bar and the line sits top-left, clear of the word on the floor */
+@media (min-width: 761px) {
+  .finale__canvas { top: 64px; height: calc(100% - 64px); }
+  .finale__line { top: calc(64px + 9vh); bottom: auto; }
+}
+
 /* ---------------- finale ---------------- */
 .acquire {
   position: relative; background: var(--paper);

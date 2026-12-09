@@ -15,7 +15,7 @@ gsap.registerPlugin(ScrollTrigger);
 //   hero  — 24 sun positions, chosen by the cursor / phone tilt
 //   day   — 40 frames from morning to dusk, driven by scroll through the chapters
 //   turn  — 48 frames of the flacon turning, driven by scroll and drag
-const HERO_N = 24, DAY_N = 40, TURN_N = 48;
+const HERO_N = 24, DAY_N = 40, TURN_N = 48, FIN_N = 32;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BASE = import.meta.env.BASE_URL;
 const canvas = document.getElementById('scene');
@@ -36,7 +36,7 @@ function loadSeq(dir, name, n, onEach) {
 
 const kind = () => (innerWidth / innerHeight < 0.9 ? 'mobile' : 'desktop');
 let current = kind();
-const seqs = { hero: [], day: [], turn: [] };
+const seqs = { hero: [], day: [], turn: [], fin: [] };
 const engaged = new Promise((go) => {
   for (const e of ['scroll', 'wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, go, { once: true, passive: true });
 });
@@ -109,9 +109,11 @@ function resize() {
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
   turn.resize();
+  fin.resize();
   if (kind() !== current) {
     current = kind();
     loadScene(current);
+    if (fin.state.kind) fin.load(); // the finale was already wanted: fetch the other orientation
   }
 }
 
@@ -161,6 +163,47 @@ const turn = (() => {
   };
 })();
 
+// ---------- the last light: scroll brings the caustic into focus ----------
+const fin = (() => {
+  const el = document.querySelector('[data-fin]');
+  const c = el.getContext('2d');
+  const line = document.querySelector('[data-fin-line]');
+  const cover = (cc, _x, img, alpha) => {
+    const k = Math.max(cc.canvas.width / img.width, cc.canvas.height / img.height);
+    const w = img.width * k, h = img.height * k;
+    cc.globalAlpha = alpha;
+    cc.drawImage(img, (cc.canvas.width - w) / 2, (cc.canvas.height - h) / 2, w, h);
+  };
+  const state = { progress: 0, visible: false, kind: null };
+  return {
+    state,
+    resize() {
+      const dpr = Math.min(devicePixelRatio, 2);
+      el.width = Math.round(el.clientWidth * dpr);
+      el.height = Math.round(el.clientHeight * dpr);
+    },
+    load() {
+      if (state.kind === current) return;
+      state.kind = current;
+      const k = current;
+      loadSeq(`finale/${k}`, 'fin', FIN_N).then((f) => {
+        if (k !== current) return;
+        seqs.fin = f;
+        const probe = document.createElement('canvas').getContext('2d');
+        probe.drawImage(f[0], 0, f[0].height - 16, 16, 16, 0, 0, 1, 1); // a corner of the floor
+        const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+        document.documentElement.style.setProperty('--fin-bg', `rgb(${r} ${g} ${b})`);
+      }).catch(() => { state.kind = null; });
+    },
+    draw() {
+      // the word comes into focus over the first 70% of the section, then holds
+      const p = Math.min(state.progress / 0.7, 1);
+      drawSeq(c, seqs.fin, p * (FIN_N - 1), 1, cover);
+      line.style.opacity = Math.max(0, (p - 0.85) / 0.15);
+    },
+  };
+})();
+
 // ---------- frame loop ----------
 let introDone = reduced;
 let flaconVisible = false;
@@ -184,6 +227,7 @@ function tick(t) {
     setClock(7 * 60 + 12 + p * (19 * 60 + 5 - (7 * 60 + 12)), p < 0.5 ? 30 + (58 - 30) * p * 2 : 58 - (58 - 9) * (p - 0.5) * 2);
   }
   if (flaconVisible) turn.draw();
+  if (fin.state.visible) fin.draw();
 }
 
 // ---------- scroll ----------
@@ -207,6 +251,17 @@ ScrollTrigger.create({
 });
 ScrollTrigger.create({
   trigger: '[data-flacon]', start: 'top 300%', once: true, onEnter: () => turn.load(),
+});
+ScrollTrigger.create({
+  trigger: '[data-finale]', start: 'top 300%', once: true, onEnter: () => fin.load(),
+});
+ScrollTrigger.create({
+  trigger: '[data-finale]', start: 'top bottom', end: 'bottom top',
+  onToggle: (st) => { fin.state.visible = st.isActive; },
+});
+ScrollTrigger.create({
+  trigger: '[data-finale]', start: 'top top', end: 'bottom bottom',
+  onUpdate: (st) => { fin.state.progress = st.progress; },
 });
 ScrollTrigger.create({
   trigger: '[data-flacon]', start: 'top bottom', end: 'bottom top',

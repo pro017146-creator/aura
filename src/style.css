@@ -1,7 +1,7 @@
 :root {
   --paper: #efe8de;
   --ink: #1c1a17;
-  --ink-soft: #6b6359;
+  --ink-soft: #5a5249;
   --hair: #cfc4b4;
   --dusk: #e0783a;
   --serif: "Cormorant Garamond", "Times New Roman", serif;
@@ -73,7 +73,7 @@ main { position: relative; z-index: 3; }
 }
 .cue-key { display: inline-block; padding: 0 4px; }
 
-.bar, .hero__note, .hero__cue { opacity: 0; }
+.bar, .hero__cue { opacity: 0; }
 
 @media (max-width: 760px) {
   .bar { grid-template-columns: 1fr auto; padding: 20px var(--pad); }

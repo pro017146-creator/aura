@@ -37,9 +37,14 @@ function loadSeq(dir, name, n, onEach) {
 const kind = () => (innerWidth / innerHeight < 0.9 ? 'mobile' : 'desktop');
 let current = kind();
 const seqs = { hero: [], day: [], turn: [] };
+const engaged = new Promise((go) => {
+  for (const e of ['scroll', 'wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, go, { once: true, passive: true });
+});
 function loadScene(k) {
   const hero = loadSeq(`hero/${k}`, 'sun', HERO_N, (p) => { loader.textContent = `${pad(Math.round(p * 99))}%`; });
+  // the day is only needed once the visitor starts to move, so it does not compete with the first screen
   hero.then((f) => { if (k === current) seqs.hero = f; })
+    .then(() => engaged)
     .then(() => loadSeq(`day/${k}`, 'day', DAY_N))
     .then((f) => { if (k === current) seqs.day = f; })
     .catch(() => {}); // day frames are optional until rendered
@@ -238,7 +243,7 @@ seqs.hero = await loadScene(current);
 gsap.ticker.add(tick);
 if (!reduced) initMist({ frame: () => seqs.hero[0], kind: () => current });
 
-const ui = '.bar, .hero__note, .hero__cue';
+const ui = '.bar, .hero__cue'; // the hero note is shown at once: it is the first thing to read
 gsap.to(loader, { opacity: 0, duration: 0.6, ease: 'power2.out' });
 if (reduced) {
   gsap.set(canvas, { opacity: 1 });

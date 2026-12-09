@@ -1,9 +1,17 @@
-// renders/<kind>/sun_XX.png -> public/hero/<kind>/sun_XX.webp (ffmpeg). Run: npm run frames
+// Rendered PNG sequences -> WebP in public/. Run: npm run frames
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 
-for (const kind of ['desktop', 'mobile']) {
-  const src = `renders/${kind}`, dst = `public/hero/${kind}`;
+const SETS = [
+  ['renders/desktop', 'public/hero/desktop'],
+  ['renders/mobile', 'public/hero/mobile'],
+  ['renders/day-desktop', 'public/day/desktop'],
+  ['renders/day-mobile', 'public/day/mobile'],
+  ['renders/turn', 'public/turn'],
+];
+
+for (const [src, dst] of SETS) {
+  if (!existsSync(src)) continue;
   mkdirSync(dst, { recursive: true });
   let total = 0;
   for (const f of readdirSync(src).filter((n) => n.endsWith('.png'))) {
@@ -11,5 +19,5 @@ for (const kind of ['desktop', 'mobile']) {
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${src}/${f}`, '-c:v', 'libwebp', '-quality', '82', '-compression_level', '6', out]);
     total += statSync(out).size;
   }
-  console.log(kind, `${(total / 1e6).toFixed(1)} MB`);
+  console.log(dst, `${(total / 1e6).toFixed(1)} MB`);
 }

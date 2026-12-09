@@ -336,16 +336,66 @@ print("DEVICE", scene.cycles.device, prefs.compute_device_type)
 if "--save" in argv:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "aura.blend"))
 FRAMES = int(arg("--frames", 0))
-if FRAMES:  # sequence: the sun sweeps from s=-1 to s=1; the site maps the cursor onto it
+liq_bsdf = liquid.node_tree.nodes["Principled BSDF"]
+liq_bsdf.inputs["Emission Color"].default_value = (1.0, 0.32, 0.1, 1)
+
+def place_sun(d):
+    rot = d.to_track_quat("Z", "Y").to_euler()
+    sun_o.rotation_euler = rot
+    win.rotation_euler = rot
+    win.location = Vector((0.0, 0.2, 0.12)) + d * 0.55
+
+def lerp(a, b, k):
+    return tuple(x + (y - x) * k for x, y in zip(a, b))
+
+# One day in the room: (t, elevation, azimuth, sun colour, energy, room colour, room strength, liquid glow)
+DAY = [
+    (0.0, 30, 28, (1.0, 0.93, 0.84), 4.5, srgb("#C4B6A4"), 1.0, 0.0),   # 07:12, same light as the hero
+    (0.5, 58, 62, (1.0, 0.98, 0.95), 5.5, srgb("#CFC6B8"), 1.1, 0.0),   # noon: high, short shadows
+    (1.0, 9, 14, (1.0, 0.5, 0.22), 4.0, srgb("#8E7462"), 0.55, 0.22),    # dusk: low, orange, the liquid glows
+]
+def set_day(t):
+    a, b = (DAY[0], DAY[1]) if t <= 0.5 else (DAY[1], DAY[2])
+    k = (t - a[0]) / (b[0] - a[0])
+    k = k * k * (3 - 2 * k)
+    el, az = math.radians(a[1] + (b[1] - a[1]) * k), math.radians(a[2] + (b[2] - a[2]) * k)
+    place_sun(Vector((-math.cos(el) * math.cos(az), -math.cos(el) * math.sin(az), math.sin(el))).normalized())
+    sun.color = lerp(a[3], b[3], k)
+    sun.energy = a[4] + (b[4] - a[4]) * k
+    bg.inputs["Color"].default_value = lerp(a[5], b[5], k)
+    bg.inputs["Strength"].default_value = a[6] + (b[6] - a[6]) * k
+    liq_bsdf.inputs["Emission Strength"].default_value = a[7] + (b[7] - a[7]) * k
+
+def render_to(path):
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    print("WROTE", path, flush=True)
+
+if "--turntable" in argv:
+    # Close-up for the flacon chapter: soft studio light on paper, the bottle turns 360 degrees
+    for o in win.children:
+        o.hide_render = True
+    title.hide_render = True
+    sun.energy, sun.angle = 3.0, math.radians(8)
+    place_sun(sun_dir(0.2))
+    root.location = (0, 0, 0)
+    cam.lens = 100
+    cam.dof.aperture_fstop = 11
+    cam_o.location = (0.0, -0.62, 0.09)
+    aim = Vector((0.0, 0.0, 0.078))
+    cam_o.rotation_euler = (aim - cam_o.location).to_track_quat("-Z", "Y").to_euler()
+    cam.dof.focus_distance = (aim - cam_o.location).length
     for i in range(FRAMES):
-        d = sun_dir(-1 + 2 * i / (FRAMES - 1))
-        rot = d.to_track_quat("Z", "Y").to_euler()
-        sun_o.rotation_euler = rot
-        win.rotation_euler = rot
-        win.location = Vector((0.0, 0.2, 0.12)) + d * 0.55
-        scene.render.filepath = OUT.replace("#", f"{i:02d}")
-        bpy.ops.render.render(write_still=True)
-        print("WROTE", scene.render.filepath, flush=True)
+        root.rotation_euler.z = math.radians(-14) + i / FRAMES * math.tau
+        render_to(OUT.replace("#", f"{i:02d}"))
+elif "--day" in argv:
+    for i in range(FRAMES):
+        set_day(i / (FRAMES - 1))
+        render_to(OUT.replace("#", f"{i:02d}"))
+elif FRAMES:  # hero: the sun sweeps from s=-1 to s=1; the site maps the cursor onto it
+    for i in range(FRAMES):
+        place_sun(sun_dir(-1 + 2 * i / (FRAMES - 1)))
+        render_to(OUT.replace("#", f"{i:02d}"))
 else:
     bpy.ops.render.render(write_still=True)
     print("WROTE", OUT)

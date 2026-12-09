@@ -1,76 +1,77 @@
 import '@fontsource/cormorant-garamond/300.css';
+import '@fontsource/cormorant-garamond/300-italic.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
+import 'lenis/dist/lenis.css';
 import './style.css';
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
 
-// Hero = a Cycles-rendered sequence of the sun moving through the blinds.
-// The cursor (or the phone's tilt) chooses where the sun is; neighbouring frames are cross-faded.
-const FRAMES = 24;
+gsap.registerPlugin(ScrollTrigger);
+
+// All imagery is rendered in Blender Cycles (blender/scene.py) and played back as frame sequences:
+//   hero  — 24 sun positions, chosen by the cursor / phone tilt
+//   day   — 40 frames from morning to dusk, driven by scroll through the chapters
+//   turn  — 48 frames of the flacon turning, driven by scroll and drag
+const HERO_N = 24, DAY_N = 40, TURN_N = 48;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BASE = import.meta.env.BASE_URL;
 const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
 const loader = document.querySelector('[data-loader]');
 const clockEl = document.querySelector('[data-time]');
 const degEl = document.querySelector('[data-deg]');
+const pad = (n) => String(n).padStart(2, '0');
 
-const set = () => (innerWidth / innerHeight < 0.9 ? 'mobile' : 'desktop');
-let current = set();
-const cache = {};
-
-function load(kind) {
-  if (cache[kind]) return cache[kind];
+function loadSeq(dir, name, n, onEach) {
   let done = 0;
-  cache[kind] = Promise.all(Array.from({ length: FRAMES }, (_, i) =>
-    fetch(`${import.meta.env.BASE_URL}hero/${kind}/sun_${String(i).padStart(2, '0')}.webp`)
+  return Promise.all(Array.from({ length: n }, (_, i) =>
+    fetch(`${BASE}${dir}/${name}_${pad(i)}.webp`)
       .then((r) => r.blob())
       .then(createImageBitmap)
-      .then((bmp) => {
-        loader.textContent = `${String(Math.round((++done / FRAMES) * 100)).padStart(2, '0')}%`;
-        return bmp;
-      })));
-  return cache[kind];
+      .then((b) => { onEach?.(++done / n); return b; })));
 }
 
-let frames = [];
-const sun = { pos: (FRAMES - 1) / 2, target: (FRAMES - 1) / 2, lastInput: -10 };
-
-function resize() {
-  const dpr = Math.min(devicePixelRatio, 2);
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
-  if (set() !== current) {
-    current = set();
-    load(current).then((f) => { frames = f; });
-  }
+const kind = () => (innerWidth / innerHeight < 0.9 ? 'mobile' : 'desktop');
+let current = kind();
+const seqs = { hero: [], day: [], turn: [] };
+function loadScene(k) {
+  const hero = loadSeq(`hero/${k}`, 'sun', HERO_N, (p) => { loader.textContent = `${pad(Math.round(p * 99))}%`; });
+  hero.then((f) => { if (k === current) seqs.hero = f; })
+    .then(() => loadSeq(`day/${k}`, 'day', DAY_N))
+    .then((f) => { if (k === current) seqs.day = f; })
+    .catch(() => {}); // day frames are optional until rendered
+  return hero;
 }
 
-function drawFrame(img, alpha) {
-  // Fit width so the title is never cropped; if the frame is shorter than the screen,
-  // pin it to the top and extend the floor by stretching the frame's last rows.
-  const s = canvas.width / img.width;
-  const w = canvas.width, h = img.height * s;
-  const y = h >= canvas.height ? (canvas.height - h) / 2 : 0;
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(img, 0, y, w, h);
-  if (y + h < canvas.height) ctx.drawImage(img, 0, img.height - 2, img.width, 2, 0, y + h - 1, w, canvas.height - y - h + 1);
+// ---------- drawing ----------
+let lift = 0; // fraction of the screen the photograph is raised by (phone chapters: the page covers the lower half)
+function fitWidth(c, x, img, alpha) {
+  // Fit width so the title is never cropped; a frame shorter than the screen is pinned to the top
+  // and the floor is extended by stretching its last rows.
+  const w = c.canvas.width, h = img.height * (w / img.width);
+  const y = (h >= c.canvas.height ? (c.canvas.height - h) / 2 : 0) - lift * c.canvas.height;
+  c.globalAlpha = alpha;
+  c.drawImage(img, 0, y, w, h);
+  if (y + h < c.canvas.height) c.drawImage(img, 0, img.height - 2, img.width, 2, 0, y + h - 1, w, c.canvas.height - y - h + 1);
+}
+function drawSeq(c, frames, pos, alpha, draw = fitWidth, wrap = false) {
+  const n = frames.length;
+  if (!n) return false;
+  const p = wrap ? ((pos % n) + n) % n : Math.min(Math.max(pos, 0), n - 1);
+  const i = Math.floor(p), f = p - i, j = wrap ? (i + 1) % n : Math.min(i + 1, n - 1);
+  draw(c, 0, frames[i], alpha);
+  if (f > 0.002) draw(c, 0, frames[j], alpha * f);
+  c.globalAlpha = 1;
+  return true;
 }
 
-function draw() {
-  if (!frames.length) return;
-  const p = Math.min(Math.max(sun.pos, 0), FRAMES - 1);
-  const i = Math.floor(p), f = p - i;
-  drawFrame(frames[i], 1);
-  if (f > 0.002 && frames[i + 1]) drawFrame(frames[i + 1], f);
-  ctx.globalAlpha = 1;
+// ---------- state ----------
+const sun = { pos: (HERO_N - 1) / 2, target: (HERO_N - 1) / 2, lastInput: -10 };
+const day = { progress: 0, mix: 0 };
+const toPos = (s) => ((Math.max(-1, Math.min(1, s)) + 1) / 2) * (HERO_N - 1);
 
-  const s = (p / (FRAMES - 1)) * 2 - 1;
-  const minutes = 7 * 60 + 12 + Math.round(s * 38);
-  clockEl.textContent = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-  degEl.textContent = Math.round(30 + s * 6);
-}
-
-const toPos = (s) => ((Math.max(-1, Math.min(1, s)) + 1) / 2) * (FRAMES - 1);
 addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch') return;
   sun.target = toPos((e.clientX / innerWidth) * 2 - 1);
@@ -89,21 +90,148 @@ if ('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matche
   } else addEventListener('deviceorientation', onTilt);
 }
 
+function setClock(minutes, deg) {
+  const m = Math.round(minutes);
+  clockEl.textContent = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  degEl.textContent = Math.round(deg);
+}
+
+function resize() {
+  const dpr = Math.min(devicePixelRatio, 2);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  turn.resize();
+  if (kind() !== current) {
+    current = kind();
+    loadScene(current);
+  }
+}
+
+// ---------- the flacon: scroll turns it once, dragging adds to it ----------
+const turn = (() => {
+  const el = document.querySelector('[data-turn]');
+  const c = el.getContext('2d');
+  const state = { scroll: 0, drag: 0, vel: 0, dragging: false, lastX: 0 };
+  const square = (cc, _x, img, alpha) => {
+    cc.globalAlpha = alpha;
+    cc.drawImage(img, 0, 0, cc.canvas.width, cc.canvas.height);
+  };
+  el.addEventListener('pointerdown', (e) => {
+    state.dragging = true; state.lastX = e.clientX; el.setPointerCapture(e.pointerId);
+    document.querySelector('[data-hint]').style.opacity = 0;
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!state.dragging) return;
+    const d = ((e.clientX - state.lastX) / el.clientWidth) * TURN_N * 0.8;
+    state.drag -= d; state.vel = -d; state.lastX = e.clientX;
+  });
+  const end = () => { state.dragging = false; };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  return {
+    state,
+    resize() {
+      const dpr = Math.min(devicePixelRatio, 2);
+      el.width = Math.round(el.clientWidth * dpr);
+      el.height = Math.round(el.clientHeight * dpr);
+    },
+    draw() {
+      if (!state.dragging && !reduced) { state.drag += state.vel; state.vel *= 0.92; } // a little inertia
+      drawSeq(c, seqs.turn, state.scroll * TURN_N + state.drag, 1, square, true);
+    },
+    load() {
+      if (this.loading) return;
+      this.loading = loadSeq('turn', 'turn', TURN_N).then((f) => {
+        seqs.turn = f;
+        // the section takes the exact paper tone of the render, so the frame has no visible edge
+        const probe = document.createElement('canvas').getContext('2d');
+        probe.drawImage(f[0], 0, 0, 1, 1);
+        const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+        document.documentElement.style.setProperty('--turn-bg', `rgb(${r} ${g} ${b})`);
+      }).catch(() => {});
+    },
+  };
+})();
+
+// ---------- frame loop ----------
 let introDone = reduced;
-function tick(ms) {
-  const t = ms / 1000;
-  if (introDone) {
+let flaconVisible = false;
+function tick(t) {
+  if (introDone && day.mix < 1) {
     if (!reduced && t - sun.lastInput > 4) sun.target = toPos(Math.sin(t * 0.12) * 0.55); // idle: the light breathes
     sun.pos += (sun.target - sun.pos) * (reduced ? 1 : 0.06);
   }
-  draw();
-  requestAnimationFrame(tick);
+  lift = current === 'mobile' ? day.mix * 0.2 : 0;
+  if (day.mix < 1) drawSeq(ctx, seqs.hero, sun.pos, 1);
+  if (day.mix > 0 && !drawSeq(ctx, seqs.day, day.progress * (DAY_N - 1), day.mix)) {
+    drawSeq(ctx, seqs.hero, sun.pos, 1); // day frames not loaded yet
+  }
+
+  // the clock follows the light: the hero's morning, then the day's hours
+  const s = (sun.pos / (HERO_N - 1)) * 2 - 1;
+  if (day.mix < 0.5) setClock(7 * 60 + 12 + s * 38, 30 + s * 6);
+  else {
+    const p = day.progress;
+    setClock(7 * 60 + 12 + p * (19 * 60 + 5 - (7 * 60 + 12)), p < 0.5 ? 30 + (58 - 30) * p * 2 : 58 - (58 - 9) * (p - 0.5) * 2);
+  }
+  if (flaconVisible) turn.draw();
 }
 
+// ---------- scroll ----------
+const lenis = reduced ? null : new Lenis({ lerp: 0.085, anchors: true });
+if (lenis) {
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add((time) => lenis.raf(time * 1000));
+  gsap.ticker.lagSmoothing(0);
+}
+
+ScrollTrigger.create({
+  trigger: '[data-day]', start: 'top top', end: 'bottom bottom',
+  onUpdate: (st) => { day.progress = st.progress; },
+});
+ScrollTrigger.create({
+  trigger: '[data-day]', start: 'top bottom', end: 'top 35%',
+  onUpdate: (st) => { day.mix = st.progress; },
+});
+ScrollTrigger.create({
+  trigger: '[data-day]', start: 'top 10%', toggleClass: { targets: '.bar', className: 'is-solid' }, end: 'max',
+});
+ScrollTrigger.create({
+  trigger: '[data-flacon]', start: 'top 300%', once: true, onEnter: () => turn.load(),
+});
+ScrollTrigger.create({
+  trigger: '[data-flacon]', start: 'top bottom', end: 'bottom top',
+  onToggle: (st) => { flaconVisible = st.isActive; },
+});
+ScrollTrigger.create({
+  trigger: '[data-flacon]', start: 'top top', end: 'bottom bottom',
+  onUpdate: (st) => { turn.state.scroll = st.progress; },
+});
+
+if (!reduced) {
+  gsap.utils.toArray('.page').forEach((page) => {
+    gsap.from(page.querySelectorAll('.page__title, .page__text, .notes__head, .notes div'), {
+      y: 24, opacity: 0, duration: 1.1, stagger: 0.07, ease: 'power3.out',
+      scrollTrigger: { trigger: page.parentElement, start: 'top 55%' },
+    });
+  });
+  gsap.from('.acquire__title, .acquire__row, .acquire__note', {
+    y: 40, opacity: 0, duration: 1.3, stagger: 0.1, ease: 'power3.out',
+    scrollTrigger: { trigger: '.acquire', start: 'top 70%' },
+  });
+}
+
+document.querySelector('[data-acquire]').addEventListener('click', (e) => {
+  e.preventDefault();
+  e.currentTarget.dataset.done = '';
+  e.currentTarget.textContent = 'Reserved — demo only';
+});
+
+// ---------- start ----------
 resize();
 addEventListener('resize', resize);
-frames = await load(current);
-requestAnimationFrame(tick);
+seqs.hero = await loadScene(current);
+gsap.ticker.add(tick);
 
 const ui = '.bar, .hero__note, .hero__cue';
 gsap.to(loader, { opacity: 0, duration: 0.6, ease: 'power2.out' });
@@ -115,7 +243,7 @@ if (reduced) {
   sun.pos = 0;
   gsap.timeline()
     .fromTo(canvas, { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power2.out' }, 0)
-    .to(sun, { pos: FRAMES - 1, duration: 2.6, ease: 'power2.inOut' }, 0.1)
+    .to(sun, { pos: HERO_N - 1, duration: 2.6, ease: 'power2.inOut' }, 0.1)
     .to(sun, { pos: () => sun.target, duration: 1.6, ease: 'power3.out', onComplete: () => { introDone = true; } })
     .fromTo(ui, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 1.2, stagger: 0.12, ease: 'power2.out' }, 1.6);
 }

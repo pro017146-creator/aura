@@ -30,7 +30,85 @@
         </div>
         <p class="hero__cue"><span data-cue>Move the light</span> <span class="cue-key">↔</span> · Scroll to let the day pass</p>
       </section>
+
+      <!-- One day in the room: the photograph behind keeps changing light while each chapter's page slides over it -->
+      <div class="day" data-day>
+        <section class="chapter" id="morning" aria-labelledby="ch1">
+          <div class="page">
+            <p class="page__meta"><span>01 / 03</span><span>Morning · 07:12</span></p>
+            <h2 class="page__title" id="ch1">Cold paper,<br /><em>first light</em></h2>
+            <p class="page__text">The sun comes in low and pale, cut into lines by the blinds. Everything smells clean and slightly bitter, like a page that has never been written on.</p>
+            <p class="notes__head">Top notes</p>
+              <dl class="notes">
+              <div><dt>Bergamot</dt><dd>Calabria</dd><dd>12%</dd></div>
+              <div><dt>Pink pepper</dt><dd>Madagascar</dd><dd>4%</dd></div>
+              <div><dt>Aldehydes</dt><dd>“cold paper”</dd><dd>2%</dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="chapter" id="noon" aria-labelledby="ch2">
+          <div class="page">
+            <p class="page__meta"><span>02 / 03</span><span>Noon · 12:40</span></p>
+            <h2 class="page__title" id="ch2">Warm skin,<br /><em>short shadows</em></h2>
+            <p class="page__text">By noon the light stands almost straight above the glass. The room warms; rose and iris open slowly, soft and powdery, close to the skin.</p>
+            <p class="notes__head">Heart notes</p>
+              <dl class="notes">
+              <div><dt>Damask rose</dt><dd>Isparta</dd><dd>9%</dd></div>
+              <div><dt>Orris butter</dt><dd>Tuscany</dd><dd>3%</dd></div>
+              <div><dt>Fig leaf</dt><dd>Provence</dd><dd>5%</dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="chapter" id="dusk" aria-labelledby="ch3">
+          <div class="page">
+            <p class="page__meta"><span>03 / 03</span><span>Dusk · 19:05</span></p>
+            <h2 class="page__title" id="ch3">Amber dust,<br /><em>the glass glows</em></h2>
+            <p class="page__text">At the end of the day the sun lies down on the floor and turns orange. The liquid catches it and holds it, like the last warm hour kept in a bottle.</p>
+            <p class="notes__head">Base notes</p>
+              <dl class="notes">
+              <div><dt>Amber accord</dt><dd>labdanum, vanilla</dd><dd>14%</dd></div>
+              <div><dt>Sandalwood</dt><dd>New Caledonia</dd><dd>8%</dd></div>
+              <div><dt>Ambrette seed</dt><dd>Ecuador</dd><dd>2%</dd></div>
+            </dl>
+          </div>
+        </section>
+      </div>
+
+      <section class="flacon" id="flacon" aria-labelledby="flacon-title" data-flacon>
+        <div class="flacon__stage">
+          <canvas class="flacon__canvas" data-turn aria-label="The AURA flacon, turning. Drag to rotate." role="img"></canvas>
+          <div class="flacon__text">
+            <p class="eyebrow">The flacon</p>
+            <h2 class="flacon__title" id="flacon-title">Heavy glass,<br /><em>quiet metal</em></h2>
+            <ol class="specs">
+              <li><span>01</span>Flint glass with a 19&nbsp;mm base, heavy in the hand</li>
+              <li><span>02</span>Collar crimped by hand, brushed champagne brass</li>
+              <li><span>03</span>Cap turned from solid brass, lathe marks left visible</li>
+              <li><span>04</span>Name etched into the glass, never printed</li>
+            </ol>
+            <p class="flacon__hint" data-hint>Drag to turn</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="acquire" id="acquire" aria-labelledby="acquire-title">
+        <p class="eyebrow">Eau de Parfum · 50 ml</p>
+        <h2 class="acquire__title" id="acquire-title">AURA <em>No.&nbsp;01</em></h2>
+        <div class="acquire__row">
+          <p class="acquire__price">€ 165</p>
+          <a class="acquire__btn" href="#acquire" data-acquire>Acquire<span aria-hidden="true"> →</span></a>
+        </div>
+        <p class="acquire__note">A portfolio concept. AURA is a fictional house; nothing here is for sale.</p>
+      </section>
     </main>
+
+    <footer class="foot">
+      <span>AURA — one day, one room</span>
+      <span>Rendered in Blender Cycles · Set in Cormorant &amp; Plex Mono</span>
+      <a href="#top">Back to morning ↑</a>
+    </footer>
 
     <div class="grain" aria-hidden="true"></div>
     <script type="module" src="/src/main.js"></script>

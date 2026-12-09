@@ -14,7 +14,8 @@ def arg(name, default, n=1, cast=float):
 SUN = arg("--sun", 0.0)
 OUT = os.path.abspath(arg("--out", os.path.join(ROOT, "..", "shots", "render.png"), cast=str))
 SAMPLES = int(arg("--samples", 256))
-RES = arg("--res", [1600, 1000], 2, int)
+PORTRAIT = "--portrait" in argv
+RES = arg("--res", [1000, 1800] if PORTRAIT else [1600, 1000], 2, int)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -141,7 +142,7 @@ def give(o, mat):
 # ---------------------------------------------------------------- the flacon (50 ml)
 W, D, H = 0.090, 0.046, 0.112
 WALL, BASE, TOPW = 0.0045, 0.019, 0.008
-BX = 0.075  # bottle sits right of centre
+BX = 0.0 if PORTRAIT else 0.075  # desktop: bottle sits right of centre
 body = rounded_box("Glass", W, D, H, 0.0, 0.011, 0.0035)
 neck = cylinder("neck", 0.0092, 0.009, H - 0.001, bevel=0.0008)
 boolean(body, neck, "UNION")
@@ -230,13 +231,15 @@ scene.collection.objects.link(sweep)
 give(sweep, paper)
 sweep.cycles.is_caustics_receiver = True
 
-title = text("Title", "AURA", 0.215, "CormorantGaramond-Light.ttf", 0.0, ink, extrude=0.00005, spacing=0.92)
-title.location = (-0.03, WALL_Y - 0.0012, 0.052)
+title = text("Title", "AURA", 0.15 if PORTRAIT else 0.215, "CormorantGaramond-Light.ttf", 0.0, ink, extrude=0.00005, spacing=0.92)
+title.location = (0.0, WALL_Y - 0.0012, 0.20) if PORTRAIT else (-0.03, WALL_Y - 0.0012, 0.052)
 
 # ---------------------------------------------------------------- light: a low sun through venetian blinds
-el = math.radians(30 + 6 * SUN)
-az = math.radians(28 + 22 * SUN)  # from the left, slightly in front
-to_sun = Vector((-math.cos(el) * math.cos(az), -math.cos(el) * math.sin(az), math.sin(el))).normalized()
+def sun_dir(s):
+    el = math.radians(30 + 6 * s)
+    az = math.radians(28 + 22 * s)  # from the left, slightly in front
+    return Vector((-math.cos(el) * math.cos(az), -math.cos(el) * math.sin(az), math.sin(el))).normalized()
+to_sun = sun_dir(SUN)
 sun = bpy.data.lights.new("Sun", "SUN")
 sun.energy = 4.5
 sun.angle = math.radians(0.35)
@@ -284,13 +287,13 @@ bg.inputs["Strength"].default_value = 1.0
 
 # ---------------------------------------------------------------- camera
 cam = bpy.data.cameras.new("Cam")
-cam.lens = 85
+cam.lens = 50 if PORTRAIT else 85
 cam.dof.use_dof = True
 cam.dof.aperture_fstop = 8.0
 cam_o = bpy.data.objects.new("Cam", cam)
 scene.collection.objects.link(cam_o)
-cam_o.location = (0.0, -0.98, 0.125)
-target = Vector((0.0, 0.05, 0.088))
+cam_o.location = (0.0, -0.66, 0.12) if PORTRAIT else (0.0, -0.98, 0.125)
+target = Vector((0.0, 0.1, 0.13)) if PORTRAIT else Vector((0.0, 0.05, 0.088))
 cam_o.rotation_euler = (target - cam_o.location).to_track_quat("-Z", "Y").to_euler()
 cam.dof.focus_distance = (Vector((BX, 0, 0.06)) - cam_o.location).length
 scene.camera = cam_o
@@ -332,5 +335,17 @@ print("DEVICE", scene.cycles.device, prefs.compute_device_type)
 
 if "--save" in argv:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "aura.blend"))
-bpy.ops.render.render(write_still=True)
-print("WROTE", OUT)
+FRAMES = int(arg("--frames", 0))
+if FRAMES:  # sequence: the sun sweeps from s=-1 to s=1; the site maps the cursor onto it
+    for i in range(FRAMES):
+        d = sun_dir(-1 + 2 * i / (FRAMES - 1))
+        rot = d.to_track_quat("Z", "Y").to_euler()
+        sun_o.rotation_euler = rot
+        win.rotation_euler = rot
+        win.location = Vector((0.0, 0.2, 0.12)) + d * 0.55
+        scene.render.filepath = OUT.replace("#", f"{i:02d}")
+        bpy.ops.render.render(write_still=True)
+        print("WROTE", scene.render.filepath, flush=True)
+else:
+    bpy.ops.render.render(write_still=True)
+    print("WROTE", OUT)

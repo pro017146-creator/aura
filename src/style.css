@@ -170,3 +170,22 @@ em { font-style: italic; }
   .acquire__row, .acquire__note { margin-left: 0; }
   .acquire__row { gap: 40px; }
 }
+
+/* editorial body: the story is set in the serif, mono is kept for labels and data */
+.page__text { font: 300 clamp(19px, 1.45vw, 23px)/1.4 var(--serif); max-width: 30ch; }
+.lede { font: 300 21px/1.35 var(--serif); }
+
+/* noon: the page turns into a low band of paper; the photograph rises and the flacon stands on its edge */
+@media (min-width: 761px) {
+  .chapter--open .page {
+    top: 70svh; height: 30svh; width: 100%; border: 0; border-top: 1px solid var(--hair);
+    display: grid; grid-template-columns: 5fr 4fr 4fr; grid-template-rows: auto 1fr; column-gap: 4vw;
+    padding: 22px var(--pad) 4svh;
+  }
+  .chapter--open .page__meta { grid-column: 1 / -1; border: 0; padding-bottom: 0; margin-bottom: 2svh; }
+  .chapter--open .page__title { grid-column: 1; margin: 0; align-self: start; font-size: clamp(44px, 4.6vw, 76px); }
+  .chapter--open .page__text { grid-column: 2; margin: 0; align-self: start; }
+  .chapter--open .notes__head { display: none; }
+  .chapter--open .notes { grid-column: 3; align-self: start; }
+  .chapter--open .notes div:first-child { border-top: 0; padding-top: 0; }
+}

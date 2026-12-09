@@ -161,7 +161,8 @@ function tick(t) {
     if (!reduced && t - sun.lastInput > 4) sun.target = toPos(Math.sin(t * 0.12) * 0.55); // idle: the light breathes
     sun.pos += (sun.target - sun.pos) * (reduced ? 1 : 0.06);
   }
-  lift = current === 'mobile' ? day.mix * 0.2 : 0;
+  // phone: the page covers the lower half in every chapter; desktop: only noon's paper band
+  lift = current === 'mobile' ? day.mix * 0.2 : day.mix * 0.1 * Math.max(0, 1 - Math.abs(day.progress - 0.5) / 0.22);
   if (day.mix < 1) drawSeq(ctx, seqs.hero, sun.pos, 1);
   if (day.mix > 0 && !drawSeq(ctx, seqs.day, day.progress * (DAY_N - 1), day.mix)) {
     drawSeq(ctx, seqs.hero, sun.pos, 1); // day frames not loaded yet

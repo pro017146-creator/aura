@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-09T12:15:43.424Z",
+        "reason": "Claude: false positive, headings are clamp(46px,5.4vw,92px) and 84-260px vs 13px body in src/style.css; the visible hero title is part of the rendered image"
+      }
+    ]
+  }
+}

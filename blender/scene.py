@@ -46,11 +46,11 @@ add_absorption(glass, (0.9, 0.96, 0.93, 1), 6.0)  # faint green in thick glass, 
 frost, _ = principled("Frosted", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.45, "IOR": 1.52})
 
 liquid, _ = principled("Liquid", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.36})
-add_absorption(liquid, (0.98, 0.58, 0.44, 1), 20.0)  # rose-amber
+add_absorption(liquid, (0.98, 0.5, 0.34, 1), 26.0)  # rose-amber
 
-tube, _ = principled("Tube", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.12, "IOR": 1.45})
+tube, _ = principled("Tube", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.38})
 
-metal, mn = principled("BrushedMetal", **{"Base Color": srgb("#D9CDBB"), "Metallic": 1.0, "Roughness": 0.24, "Anisotropic": 0.85})
+metal, mn = principled("BrushedMetal", **{"Base Color": srgb("#D8C3A0"), "Metallic": 1.0, "Roughness": 0.16, "Anisotropic": 0.7})
 # fine lathe marks
 nt = metal.node_tree
 wave = nt.nodes.new("ShaderNodeTexNoise")
@@ -159,7 +159,7 @@ liq = rounded_box("Liquid", W - 2 * WALL - 0.0006, D - 2 * WALL - 0.0006, (H - B
 bpy.data.objects.remove(cav_copy)
 give(liq, liquid)
 
-dip = cylinder("DipTube", 0.0017, H - BASE - 0.004, BASE + 0.002, verts=24)
+dip = cylinder("DipTube", 0.0011, H - BASE - 0.004, BASE + 0.002, verts=24)
 dip.location.x = 0.0012
 give(dip, tube)
 
@@ -231,8 +231,8 @@ scene.collection.objects.link(sweep)
 give(sweep, paper)
 sweep.cycles.is_caustics_receiver = True
 
-title = text("Title", "AURA", 0.15 if PORTRAIT else 0.215, "CormorantGaramond-Light.ttf", 0.0, ink, extrude=0.00005, spacing=0.92)
-title.location = (0.0, WALL_Y - 0.0012, 0.20) if PORTRAIT else (-0.03, WALL_Y - 0.0012, 0.052)
+title = text("Title", "AURA", 0.125 if PORTRAIT else 0.155, "CormorantGaramond-Light.ttf", 0.0, ink, extrude=0.00005, spacing=0.92)
+title.location = (0.0, WALL_Y - 0.0012, 0.19) if PORTRAIT else (-0.052, WALL_Y - 0.0012, 0.03)
 
 # ---------------------------------------------------------------- light: a low sun through venetian blinds
 def sun_dir(s):
@@ -282,18 +282,36 @@ for i in range(int(WH / pitch)):
 world = bpy.data.worlds.new("Room")
 scene.world = world
 bg = world.node_tree.nodes["Background"]
-bg.inputs["Color"].default_value = srgb("#C4B6A4")
-bg.inputs["Strength"].default_value = 1.0
+bg.inputs["Color"].default_value = srgb("#D8C6B0")
+bg.inputs["Strength"].default_value = 0.55
+
+# studio strips: reflected in glass and metal only (the paper keeps the pure blinds light)
+strips = []
+lit = bpy.data.collections.new("FlaconOnly")  # light linking: the strips light only the flacon
+for o in flacon:
+    lit.objects.link(o)
+for name, x, y, e in (("StripL", -0.34, -0.22, 60.0), ("StripR", 0.42, -0.16, 40.0), ("Rim", 0.12, 0.22, 25.0)):
+    L = bpy.data.lights.new(name, "AREA")
+    L.shape, L.size, L.size_y, L.energy = "RECTANGLE", 0.05, 0.5, e
+    L.color = (1.0, 0.97, 0.93)
+    o = bpy.data.objects.new(name, L)
+    scene.collection.objects.link(o)
+    o.location = (BX + x, y, 0.1)
+    o.rotation_euler = (Vector((BX, 0, 0.07)) - o.location).to_track_quat("-Z", "Y").to_euler()
+    o.visible_camera = False
+    o.light_linking.receiver_collection = lit
+    o["base"] = e
+    strips.append(o)
 
 # ---------------------------------------------------------------- camera
 cam = bpy.data.cameras.new("Cam")
-cam.lens = 50 if PORTRAIT else 85
+cam.lens = 64 if PORTRAIT else 100
 cam.dof.use_dof = True
 cam.dof.aperture_fstop = 8.0
 cam_o = bpy.data.objects.new("Cam", cam)
 scene.collection.objects.link(cam_o)
 cam_o.location = (0.0, -0.66, 0.12) if PORTRAIT else (0.0, -0.98, 0.125)
-target = Vector((0.0, 0.1, 0.13)) if PORTRAIT else Vector((0.0, 0.05, 0.088))
+target = Vector((0.0, 0.1, 0.125)) if PORTRAIT else Vector((0.0, 0.05, 0.078))
 cam_o.rotation_euler = (target - cam_o.location).to_track_quat("-Z", "Y").to_euler()
 cam.dof.focus_distance = (Vector((BX, 0, 0.06)) - cam_o.location).length
 scene.camera = cam_o
@@ -327,8 +345,8 @@ c.sample_clamp_indirect = 12.0
 scene.render.resolution_x, scene.render.resolution_y = RES
 scene.render.resolution_percentage = 100
 scene.view_settings.view_transform = "AgX"
-scene.view_settings.look = "AgX - Base Contrast"
-scene.view_settings.exposure = 0.55
+scene.view_settings.look = "AgX - Medium High Contrast"
+scene.view_settings.exposure = 0.5
 scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = OUT
 print("DEVICE", scene.cycles.device, prefs.compute_device_type)
@@ -365,6 +383,10 @@ def set_day(t):
     bg.inputs["Color"].default_value = lerp(a[5], b[5], k)
     bg.inputs["Strength"].default_value = a[6] + (b[6] - a[6]) * k
     liq_bsdf.inputs["Emission Strength"].default_value = a[7] + (b[7] - a[7]) * k
+    dusk = max(0.0, t - 0.5) * 2  # studio highlights warm up and fade with the evening
+    for o in strips:
+        o.data.energy = o["base"] * (1 - 0.65 * dusk)
+        o.data.color = lerp((1.0, 0.97, 0.93), (1.0, 0.72, 0.5), dusk)
 
 def render_to(path):
     scene.render.filepath = path
@@ -379,6 +401,8 @@ if "--turntable" in argv:
     sun.energy, sun.angle = 3.0, math.radians(8)
     place_sun(sun_dir(0.2))
     root.location = (0, 0, 0)
+    for o in strips:
+        o.location.x -= BX
     cam.lens = 100
     cam.dof.aperture_fstop = 11
     cam_o.location = (0.0, -0.62, 0.09)

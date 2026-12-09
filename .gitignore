@@ -2,3 +2,4 @@ node_modules/
 dist/
 shots/
 *.blend1
+blender/aura.blend1

@@ -1,0 +1,336 @@
+# AURA: photoreal still-life in Cycles. Real-world scale (metres).
+# Run: blender --background --python blender/scene.py -- --sun 0.0 --out shots/render.png [--samples 256] [--res 1600 1000] [--save]
+import bpy, bmesh, math, os, sys
+from mathutils import Vector
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+def arg(name, default, n=1, cast=float):
+    if name not in argv:
+        return default
+    i = argv.index(name)
+    v = [cast(x) for x in argv[i + 1:i + 1 + n]]
+    return v[0] if n == 1 else v
+SUN = arg("--sun", 0.0)
+OUT = os.path.abspath(arg("--out", os.path.join(ROOT, "..", "shots", "render.png"), cast=str))
+SAMPLES = int(arg("--samples", 256))
+RES = arg("--res", [1600, 1000], 2, int)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+def srgb(h):
+    h = h.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(((x + 0.055) / 1.055) ** 2.4 if x > 0.04045 else x / 12.92 for x in c) + (1.0,)
+
+# ---------------------------------------------------------------- materials
+def principled(name, **kw):
+    m = bpy.data.materials.new(name)
+    n = m.node_tree.nodes["Principled BSDF"]
+    for k, v in kw.items():
+        n.inputs[k].default_value = v
+    return m, n
+
+def add_absorption(m, color, density):
+    nt = m.node_tree
+    a = nt.nodes.new("ShaderNodeVolumeAbsorption")
+    a.inputs["Color"].default_value = color
+    a.inputs["Density"].default_value = density
+    nt.links.new(a.outputs[0], nt.nodes["Material Output"].inputs["Volume"])
+
+glass, _ = principled("Glass", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.52})
+add_absorption(glass, (0.9, 0.96, 0.93, 1), 6.0)  # faint green in thick glass, like real flint
+
+frost, _ = principled("Frosted", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.45, "IOR": 1.52})
+
+liquid, _ = principled("Liquid", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.36})
+add_absorption(liquid, (0.98, 0.58, 0.44, 1), 20.0)  # rose-amber
+
+tube, _ = principled("Tube", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.12, "IOR": 1.45})
+
+metal, mn = principled("BrushedMetal", **{"Base Color": srgb("#D9CDBB"), "Metallic": 1.0, "Roughness": 0.24, "Anisotropic": 0.85})
+# fine lathe marks
+nt = metal.node_tree
+wave = nt.nodes.new("ShaderNodeTexNoise")
+wave.inputs["Scale"].default_value = 2500.0
+wave.inputs["Detail"].default_value = 2.0
+bump = nt.nodes.new("ShaderNodeBump")
+bump.inputs["Strength"].default_value = 0.05
+bump.inputs["Distance"].default_value = 0.0002
+mapping = nt.nodes.new("ShaderNodeMapping")
+mapping.inputs["Scale"].default_value = (1.0, 1.0, 60.0)
+coord = nt.nodes.new("ShaderNodeTexCoord")
+nt.links.new(coord.outputs["Object"], mapping.inputs["Vector"])
+nt.links.new(mapping.outputs[0], wave.inputs["Vector"])
+nt.links.new(wave.outputs["Fac"], bump.inputs["Height"])
+nt.links.new(bump.outputs[0], mn.inputs["Normal"])
+
+dark_metal, _ = principled("DarkMetal", **{"Base Color": srgb("#3A3631"), "Metallic": 1.0, "Roughness": 0.35})
+
+paper, pn = principled("Paper", **{"Base Color": srgb("#EFE8DE"), "Roughness": 0.92, "Subsurface Weight": 0.05, "Subsurface Radius": (0.002, 0.0015, 0.001)})
+nt = paper.node_tree
+fib = nt.nodes.new("ShaderNodeTexNoise")
+fib.inputs["Scale"].default_value = 900.0
+fib.inputs["Detail"].default_value = 8.0
+fib.inputs["Roughness"].default_value = 0.7
+pb = nt.nodes.new("ShaderNodeBump")
+pb.inputs["Strength"].default_value = 0.08
+pb.inputs["Distance"].default_value = 0.0002
+pc = nt.nodes.new("ShaderNodeTexCoord")
+nt.links.new(pc.outputs["Object"], fib.inputs["Vector"])
+nt.links.new(fib.outputs["Fac"], pb.inputs["Height"])
+nt.links.new(pb.outputs[0], pn.inputs["Normal"])
+
+ink, _ = principled("Ink", **{"Base Color": srgb("#1C1A17"), "Roughness": 0.85})
+
+# ---------------------------------------------------------------- geometry helpers
+def rounded_box(name, w, d, h, z0, r_side, r_cap, seg=16):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= w; v.co.y *= d; v.co.z = v.co.z * h + z0 + h / 2
+    vert_edges = [e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co).normalized().z) > 0.99]
+    bmesh.ops.bevel(bm, geom=vert_edges, offset=r_side, segments=seg, profile=0.5, affect="EDGES")
+    if r_cap > 0:
+        cap_edges = [e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co).normalized().z) < 0.01]
+        bmesh.ops.bevel(bm, geom=cap_edges, offset=r_cap, segments=6, profile=0.5, affect="EDGES")
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    for p in me.polygons:
+        p.use_smooth = True
+    return o
+
+def cylinder(name, r, h, z0, verts=128, bevel=0.0):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=verts, radius1=r, radius2=r, depth=h)
+    for v in bm.verts:
+        v.co.z += z0 + h / 2
+    if bevel > 0:
+        rim = [e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co).normalized().z) < 0.01]
+        bmesh.ops.bevel(bm, geom=rim, offset=bevel, segments=4, profile=0.5, affect="EDGES")
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    for p in me.polygons:
+        p.use_smooth = len(p.vertices) == 4
+    return o
+
+def boolean(target, cutter, op="DIFFERENCE"):
+    m = target.modifiers.new("bool", "BOOLEAN")
+    m.operation, m.object, m.solver = op, cutter, "EXACT"
+    bpy.context.view_layer.objects.active = target
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    bpy.data.objects.remove(cutter)
+
+def smooth_by_angle(o, deg=35):
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(deg))
+    o.select_set(False)
+
+def give(o, mat):
+    o.data.materials.clear()
+    o.data.materials.append(mat)
+
+# ---------------------------------------------------------------- the flacon (50 ml)
+W, D, H = 0.090, 0.046, 0.112
+WALL, BASE, TOPW = 0.0045, 0.019, 0.008
+BX = 0.075  # bottle sits right of centre
+body = rounded_box("Glass", W, D, H, 0.0, 0.011, 0.0035)
+neck = cylinder("neck", 0.0092, 0.009, H - 0.001, bevel=0.0008)
+boolean(body, neck, "UNION")
+cav = rounded_box("cav", W - 2 * WALL, D - 2 * WALL, H - BASE - TOPW, BASE, 0.0075, 0.004)
+bore = cylinder("bore", 0.0052, 0.03, H - TOPW - 0.002)
+boolean(cav, bore, "UNION")
+cav_copy = cav.copy(); cav_copy.data = cav.data.copy(); scene.collection.objects.link(cav_copy)
+boolean(body, cav, "DIFFERENCE")
+give(body, glass)
+smooth_by_angle(body)
+
+# liquid fills ~80% of the cavity, a hair inside the glass
+liq = rounded_box("Liquid", W - 2 * WALL - 0.0006, D - 2 * WALL - 0.0006, (H - BASE - TOPW) * 0.8, BASE + 0.0003, 0.0072, 0.0035)
+bpy.data.objects.remove(cav_copy)
+give(liq, liquid)
+
+dip = cylinder("DipTube", 0.0017, H - BASE - 0.004, BASE + 0.002, verts=24)
+dip.location.x = 0.0012
+give(dip, tube)
+
+collar = cylinder("Collar", 0.0118, 0.0085, H + 0.004, bevel=0.0009)
+give(collar, metal)
+for i in range(24):  # crimp ridges
+    a = i / 24 * math.tau
+    rib = cylinder(f"rib{i}", 0.0007, 0.006, H + 0.005, verts=8)
+    rib.location = (math.cos(a) * 0.0118, math.sin(a) * 0.0118, 0)
+    boolean(collar, rib, "UNION")
+smooth_by_angle(collar)
+actuator = cylinder("Actuator", 0.0078, 0.010, H + 0.0125, bevel=0.0012)
+give(actuator, dark_metal)
+cap = cylinder("Cap", 0.0182, 0.044, H + 0.0115, verts=160, bevel=0.0016)
+give(cap, metal)
+
+# etched lettering on the front face
+def text(name, body_txt, size, font, z, mat, extrude=0.00012, spacing=1.0, align="CENTER"):
+    bpy.ops.object.text_add()
+    t = bpy.context.object
+    t.name = name
+    t.data.body = body_txt
+    t.data.font = bpy.data.fonts.load(os.path.join(ROOT, "fonts", font))
+    t.data.size = size
+    t.data.space_character = spacing
+    t.data.align_x = align
+    t.data.extrude = extrude
+    t.rotation_euler = (math.radians(90), 0, 0)
+    t.location = (0, 0, z)
+    bpy.ops.object.convert(target="MESH")
+    give(t, mat)
+    return t
+
+et1 = text("EtchName", "AURA", 0.0105, "CormorantGaramond-Light.ttf", 0.050, frost, spacing=1.6)
+et2 = text("EtchSub", "N° 01  ·  EAU DE PARFUM  ·  50 ML", 0.0021, "IBMPlexMono-Regular.ttf", 0.043, frost, spacing=1.2)
+for t in (et1, et2):
+    t.location.y = -D / 2 + 0.00006
+
+flacon = [body, liq, dip, collar, actuator, cap, et1, et2]
+for o in (body, liq):
+    o.cycles.is_caustics_caster = True
+root = bpy.data.objects.new("Flacon", None)
+scene.collection.objects.link(root)
+for o in flacon:
+    o.parent = root
+root.location = (BX, 0.0, 0.0)
+root.rotation_euler.z = math.radians(-14)
+
+# ---------------------------------------------------------------- paper sweep + printed title
+WALL_Y, R = 0.30, 0.035
+prof = [(-1.2, 0.0), (WALL_Y - R, 0.0)]
+for i in range(1, 24):
+    t = i / 24 * math.pi / 2
+    prof.append((WALL_Y - R + R * math.sin(t), R - R * math.cos(t)))
+prof += [(WALL_Y, R), (WALL_Y, 1.5)]
+bm = bmesh.new()
+for y, z in prof:
+    bm.verts.new((-1.5, y, z)); bm.verts.new((1.5, y, z))
+bm.verts.ensure_lookup_table()
+for i in range(len(prof) - 1):
+    a = i * 2
+    bm.faces.new((bm.verts[a], bm.verts[a + 1], bm.verts[a + 3], bm.verts[a + 2]))
+me = bpy.data.meshes.new("Sweep")
+bm.to_mesh(me); bm.free()
+for p in me.polygons:
+    p.use_smooth = True
+sweep = bpy.data.objects.new("Sweep", me)
+scene.collection.objects.link(sweep)
+give(sweep, paper)
+sweep.cycles.is_caustics_receiver = True
+
+title = text("Title", "AURA", 0.215, "CormorantGaramond-Light.ttf", 0.0, ink, extrude=0.00005, spacing=0.92)
+title.location = (-0.03, WALL_Y - 0.0012, 0.052)
+
+# ---------------------------------------------------------------- light: a low sun through venetian blinds
+el = math.radians(30 + 6 * SUN)
+az = math.radians(28 + 22 * SUN)  # from the left, slightly in front
+to_sun = Vector((-math.cos(el) * math.cos(az), -math.cos(el) * math.sin(az), math.sin(el))).normalized()
+sun = bpy.data.lights.new("Sun", "SUN")
+sun.energy = 4.5
+sun.angle = math.radians(0.35)
+sun.color = (1.0, 0.93, 0.84)
+sun_o = bpy.data.objects.new("Sun", sun)
+scene.collection.objects.link(sun_o)
+sun_o.rotation_euler = to_sun.to_track_quat("Z", "Y").to_euler()
+sun.cycles.is_caustics_light = True  # MNEE: focused light through the liquid onto the paper
+
+# blinds: a window opening in a dark wall, with tilted slats, held perpendicular to the sun
+win = bpy.data.objects.new("Window", None)
+scene.collection.objects.link(win)
+win.location = Vector((0.0, 0.2, 0.12)) + to_sun * 0.55
+win.rotation_euler = to_sun.to_track_quat("Z", "Y").to_euler()
+blk, _ = principled("Blocker", **{"Base Color": (0.05, 0.05, 0.05, 1), "Roughness": 1.0})
+def slab(name, sx, sy, loc, rot_x=0.0):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= sx; v.co.y *= sy; v.co.z *= 0.002
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    o.parent = win
+    o.location = loc
+    o.rotation_euler.x = rot_x
+    give(o, blk)
+    o.visible_camera = False
+    o.visible_glossy = False
+    return o
+WW, WH = 0.42, 0.40
+slab("WallL", 1.5, 1.5, (-WW / 2 - 0.75, 0, 0)); slab("WallR", 1.5, 1.5, (WW / 2 + 0.75, 0, 0))
+slab("WallT", WW, 1.5, (0, WH / 2 + 0.75, 0)); slab("WallB", WW, 1.5, (0, -WH / 2 - 0.75, 0))
+slab("Mullion", 0.012, WH, (0.05, 0, 0.002))
+pitch = 0.016
+for i in range(int(WH / pitch)):
+    slab(f"Slat{i}", WW, 0.0075, (0, -WH / 2 + i * pitch, 0.004), math.radians(20))
+
+# room bounce
+world = bpy.data.worlds.new("Room")
+scene.world = world
+bg = world.node_tree.nodes["Background"]
+bg.inputs["Color"].default_value = srgb("#C4B6A4")
+bg.inputs["Strength"].default_value = 1.0
+
+# ---------------------------------------------------------------- camera
+cam = bpy.data.cameras.new("Cam")
+cam.lens = 85
+cam.dof.use_dof = True
+cam.dof.aperture_fstop = 8.0
+cam_o = bpy.data.objects.new("Cam", cam)
+scene.collection.objects.link(cam_o)
+cam_o.location = (0.0, -0.98, 0.125)
+target = Vector((0.0, 0.05, 0.088))
+cam_o.rotation_euler = (target - cam_o.location).to_track_quat("-Z", "Y").to_euler()
+cam.dof.focus_distance = (Vector((BX, 0, 0.06)) - cam_o.location).length
+scene.camera = cam_o
+
+# ---------------------------------------------------------------- render
+scene.render.engine = "CYCLES"
+prefs = bpy.context.preferences.addons["cycles"].preferences
+for dev in ("OPTIX", "CUDA"):
+    try:
+        prefs.compute_device_type = dev
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = True
+        scene.cycles.device = "GPU"
+        break
+    except Exception:
+        continue
+c = scene.cycles
+c.samples = SAMPLES
+c.use_adaptive_sampling = True
+c.adaptive_threshold = 0.01
+c.use_denoising = True
+c.max_bounces = 24
+c.transmission_bounces = 24
+c.transparent_max_bounces = 24
+c.glossy_bounces = 8
+c.caustics_reflective = True
+c.caustics_refractive = True
+c.blur_glossy = 0.2
+c.sample_clamp_indirect = 12.0
+scene.render.resolution_x, scene.render.resolution_y = RES
+scene.render.resolution_percentage = 100
+scene.view_settings.view_transform = "AgX"
+scene.view_settings.look = "AgX - Base Contrast"
+scene.view_settings.exposure = 0.55
+scene.render.image_settings.file_format = "PNG"
+scene.render.filepath = OUT
+print("DEVICE", scene.cycles.device, prefs.compute_device_type)
+
+if "--save" in argv:
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "aura.blend"))
+bpy.ops.render.render(write_still=True)
+print("WROTE", OUT)

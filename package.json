@@ -1,0 +1,23 @@
+{
+  "name": "aura",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "bottle": "call \"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe\" --background --factory-startup --python blender/bottle.py"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "gsap": "^3.15.1",
+    "lenis": "^1.3.30",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "vite": "^8.4.2"
+  }
+}

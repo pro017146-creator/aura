@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#EFE8DE" />
+    <title>AURA — Eau de Parfum No. 01</title>
+    <meta name="description" content="AURA No. 01. A fragrance that follows the light of one day, from morning to dusk." />
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <header class="bar">
+      <a class="wordmark" href="#top">AURA</a>
+      <nav aria-label="Main">
+        <a href="#morning">Notes</a>
+        <a href="#flacon">Flacon</a>
+        <a href="#acquire">Acquire</a>
+      </nav>
+      <p class="clock" aria-hidden="true"><span data-time>07:12</span> · Sun <span data-deg>23</span>°</p>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <h1 class="hero__title">AURA</h1>
+        <div class="hero__note">
+          <p class="eyebrow">No. 01 — Eau de Parfum</p>
+          <p class="lede">A scent that keeps the hours of one room: cold paper at dawn, warm skin at noon, amber dust at dusk.</p>
+        </div>
+        <p class="hero__cue">Move the light <span class="cue-key">↔</span> · Scroll to let the day pass</p>
+      </section>
+    </main>
+
+    <canvas id="light" aria-hidden="true"></canvas>
+    <div class="grain" aria-hidden="true"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

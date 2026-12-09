@@ -7,6 +7,7 @@ import './style.css';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { initMist } from './mist.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -83,7 +84,9 @@ function onTilt(e) {
   sun.lastInput = performance.now() / 1000;
 }
 if ('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) {
-  document.querySelector('[data-cue]').textContent = 'Tilt to move the light';
+  document.querySelector('[data-cue]').textContent = 'Tilt';
+  document.querySelector('[data-press]').textContent = 'Tap the glass';
+  document.querySelector('[data-scroll]').textContent = 'Scroll';
   const ask = DeviceOrientationEvent.requestPermission;
   if (typeof ask === 'function') {
     addEventListener('touchend', () => ask().then((r) => r === 'granted' && addEventListener('deviceorientation', onTilt)).catch(() => {}), { once: true });
@@ -233,6 +236,7 @@ resize();
 addEventListener('resize', resize);
 seqs.hero = await loadScene(current);
 gsap.ticker.add(tick);
+if (!reduced) initMist({ frame: () => seqs.hero[0], kind: () => current });
 
 const ui = '.bar, .hero__note, .hero__cue';
 gsap.to(loader, { opacity: 0, duration: 0.6, ease: 'power2.out' });

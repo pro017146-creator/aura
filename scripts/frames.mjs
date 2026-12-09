@@ -8,6 +8,8 @@ const SETS = [
   ['renders/day-desktop', 'public/day/desktop'],
   ['renders/day-mobile', 'public/day/mobile'],
   ['renders/turn', 'public/turn'],
+  ['renders/finale-desktop', 'public/finale/desktop'],
+  ['renders/finale-mobile', 'public/finale/mobile'],
 ];
 
 for (const [src, dst] of SETS) {

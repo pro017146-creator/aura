@@ -393,7 +393,74 @@ def render_to(path):
     bpy.ops.render.render(write_still=True)
     print("WROTE", path, flush=True)
 
-if "--turntable" in argv:
+def finale(focus):
+    """Dusk light through the flacon lands on the paper in front of it and gathers into the word AURA."""
+    global gobo
+    if "gobo" not in globals():
+        title.hide_render = True
+        set_day(1.0)
+        sun.energy *= 0.6
+        root.location = (0, 0.05, 0)
+        root.rotation_euler.z = 0
+        for o in strips:
+            o.location.x -= BX
+        cam.lens = 46 if PORTRAIT else 58
+        scene.view_settings.exposure += 0.3
+        cam.dof.aperture_fstop = 5.6
+        cam_o.location = (0.0, -0.68, 0.40)
+        aim = Vector((0.0, -0.03, 0.07))
+        cam_o.rotation_euler = (aim - cam_o.location).to_track_quat("-Z", "Y").to_euler()
+        cam.dof.focus_distance = (Vector((0, -0.09, 0)) - cam_o.location).length
+        L = bpy.data.lights.new("Caustic", "SPOT")
+        L.spot_size, L.spot_blend, L.shadow_soft_size, L.energy = math.radians(44), 1.0, 0.0, 6.0
+        L.color = (1.0, 0.62, 0.34)
+        L.use_nodes = True
+        o = bpy.data.objects.new("Caustic", L)
+        scene.collection.objects.link(o)
+        o.location = (0.0, 0.16, 0.30)
+        o.rotation_euler = (Vector((0, -0.075, 0)) - o.location).to_track_quat("-Z", "Y").to_euler()
+        o.visible_camera = False
+        shadowless = bpy.data.collections.new("CausticBlockers")  # the word is light that already passed the glass
+        shadowless.objects.link(sweep)
+        o.light_linking.blocker_collection = shadowless
+        nt = L.node_tree; N = nt.nodes.new; ln = nt.links.new
+        tc = N("ShaderNodeTexCoord"); sep = N("ShaderNodeSeparateXYZ"); ln(tc.outputs["Normal"], sep.inputs[0])
+        dx = N("ShaderNodeMath"); dx.operation = "DIVIDE"; ln(sep.outputs[0], dx.inputs[0]); ln(sep.outputs[2], dx.inputs[1])
+        dy = N("ShaderNodeMath"); dy.operation = "DIVIDE"; ln(sep.outputs[1], dy.inputs[0]); ln(sep.outputs[2], dy.inputs[1])
+        comb = N("ShaderNodeCombineXYZ"); ln(dx.outputs[0], comb.inputs[0]); ln(dy.outputs[0], comb.inputs[1])
+        # wobble: caustic noise that bends the letters until the light comes into focus
+        nz = N("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 9.0; nz.inputs["Detail"].default_value = 3.0
+        ln(comb.outputs[0], nz.inputs["Vector"])
+        cen = N("ShaderNodeVectorMath"); cen.operation = "SUBTRACT"; ln(nz.outputs["Color"], cen.inputs[0]); cen.inputs[1].default_value = (0.5, 0.5, 0.5)
+        amt = N("ShaderNodeVectorMath"); amt.operation = "SCALE"; ln(cen.outputs[0], amt.inputs[0])
+        add = N("ShaderNodeVectorMath"); add.operation = "ADD"; ln(comb.outputs[0], add.inputs[0]); ln(amt.outputs[0], add.inputs[1])
+        mp = N("ShaderNodeMapping"); ln(add.outputs[0], mp.inputs["Vector"])
+        mp.inputs["Scale"].default_value = (1.7, 3.4, 1); mp.inputs["Location"].default_value = (0.5, 0.5, 0)
+        img = N("ShaderNodeTexImage"); img.image = bpy.data.images.load(os.path.join(ROOT, "gobo_aura.png")); img.extension = "CLIP"
+        ln(mp.outputs[0], img.inputs["Vector"])
+        # the caustic network itself: bright cells that sharpen with the letters
+        vor = N("ShaderNodeTexVoronoi"); vor.feature = "DISTANCE_TO_EDGE"; vor.inputs["Scale"].default_value = 40.0
+        ln(add.outputs[0], vor.inputs["Vector"])
+        net = N("ShaderNodeMapRange"); ln(vor.outputs["Distance"], net.inputs[0])
+        net.inputs[1].default_value, net.inputs[2].default_value, net.inputs[3].default_value, net.inputs[4].default_value = 0.0, 0.06, 1.5, 0.55
+        haze = N("ShaderNodeMath"); haze.operation = "MULTIPLY"; ln(net.outputs[0], haze.inputs[0])
+        word = N("ShaderNodeMath"); word.operation = "MULTIPLY"; ln(img.outputs["Color"], word.inputs[0]); ln(net.outputs[0], word.inputs[1])
+        wk = N("ShaderNodeMath"); wk.operation = "MULTIPLY"; ln(word.outputs[0], wk.inputs[0])
+        mix = N("ShaderNodeMath"); mix.operation = "ADD"; ln(haze.outputs[0], mix.inputs[0]); ln(wk.outputs[0], mix.inputs[1])
+        st = N("ShaderNodeMath"); st.operation = "MULTIPLY"; ln(mix.outputs[0], st.inputs[0]); st.inputs[1].default_value = 6.0
+        em = nt.nodes["Emission"]; ln(st.outputs[0], em.inputs["Strength"])
+        gobo = (amt, haze, wk)
+    amt, haze, wk = gobo
+    k = focus * focus * (3 - 2 * focus)
+    amt.inputs["Scale"].default_value = 0.9 * (1 - k) + 0.025  # a little life left in the focused word
+    haze.inputs[1].default_value = 0.06 * (1 - k)
+    wk.inputs[1].default_value = 0.15 + 0.85 * k
+
+if "--finale" in argv:
+    for i in range(max(FRAMES, 1)):
+        finale(i / max(FRAMES - 1, 1))
+        render_to(OUT.replace("#", f"{i:02d}"))
+elif "--turntable" in argv:
     # Close-up for the flacon chapter: soft studio light on paper, the bottle turns 360 degrees
     for o in win.children:
         o.hide_render = True

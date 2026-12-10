@@ -503,7 +503,89 @@ def finale(focus):
     haze.inputs[1].default_value = 0.06 * (1 - k)
     wk.inputs[1].default_value = 0.15 + 0.85 * k
 
-if "--macro" in argv:
+BLADE = None
+BLADE_TILT = arg("--tilt", 35.0)
+SLIDE = arg("--slide", 0.0)
+def concept(which):
+    """Three candidate first screens for the art-direction review."""
+    root.location = (0.06 if which == "A" and not PORTRAIT else 0.0, 0, 0)
+    for o in strips:
+        o.location.x -= BX - root.location.x
+    title.hide_render = True
+    paper_bsdf = paper.node_tree.nodes["Principled BSDF"]
+    if which == "A":  # the blade: a dark paper room, one slit of sun cuts across the flacon and the word on the wall
+        for o in win.children:
+            o.hide_render = True
+        d = Vector((-0.50, -0.72, 0.48)).normalized() if BLADE is None else BLADE
+        place_sun(d)
+        from mathutils import Quaternion
+        win.rotation_euler = (d.to_track_quat("Z", "Y") @ Quaternion((0, 0, 1), math.radians(BLADE_TILT))).to_euler()
+        win.location = Vector((root.location.x - 0.01, 0.0, 0.07)) + d * 0.55  # the beam goes through the flacon
+        global slits
+        slits = [(slab(n, 1.5, 3.0, (x * 0.80, 0, 0)), x * 0.80) for n, x in (("SlitL", -1), ("SlitR", 1))]
+        sun.energy, sun.angle = 11.0, math.radians(0.3)
+        bg.inputs["Color"].default_value = srgb("#5A4636")
+        bg.inputs["Strength"].default_value = 0.014
+        for o in strips:
+            o.data.energy = o["base"] * 0.15
+        title.hide_render = False
+        title.scale = (2.1, 2.1, 2.1)
+        title.location = (-0.24, WALL_Y - 0.0012, 0.035)
+        cam.lens, cam.dof.aperture_fstop = 50, 8.0
+        cam_o.location = (-0.04, -0.78, 0.16)
+        aim = Vector((0.0, 0.05, 0.11))
+        if PORTRAIT:  # the word over the flacon, cropped by the narrow frame
+            title.scale = (1.5, 1.5, 1.5)
+            title.location = (-0.17, WALL_Y - 0.0012, 0.17)
+            cam.lens = 46
+            cam_o.location = (0.0, -0.70, 0.15)
+            aim = Vector((0.0, 0.05, 0.135))
+        scene.view_settings.exposure = -0.5
+    elif which == "B":  # macro: inside the rose, the meniscus and the blinds bent through the glass
+        place_sun(sun_dir(0.35))
+        title.hide_render = False
+        title.location = (-0.14, WALL_Y - 0.0012, 0.02)
+        bg.inputs["Strength"].default_value = 0.12
+        cam.lens, cam.dof.aperture_fstop = 100, 3.5
+        cam_o.location = (0.045, -0.21, 0.118)
+        aim = Vector((0.0, 0.0, 0.095))
+        scene.view_settings.exposure = -0.2
+    else:  # colour field: rose-clay sweep washed from behind, the flacon backlit like a lantern
+        for o in win.children:
+            o.hide_render = True
+        sun.energy = 0.0
+        paper_bsdf.inputs["Base Color"].default_value = srgb("#C98E7C")
+        bg.inputs["Color"].default_value = srgb("#B57A68")
+        bg.inputs["Strength"].default_value = 0.35
+        L = bpy.data.lights.new("Wash", "AREA")
+        L.shape, L.size, L.size_y, L.energy = "RECTANGLE", 0.5, 0.06, 10.0
+        L.color = (1.0, 0.86, 0.74)
+        wo = bpy.data.objects.new("Wash", L); scene.collection.objects.link(wo)
+        wo.location = (0.0, 0.12, 0.012)
+        wo.rotation_euler = (Vector((0.0, WALL_Y, 0.16)) - wo.location).to_track_quat("-Z", "Y").to_euler()
+        wo.visible_camera = False
+        cam.lens, cam.dof.aperture_fstop = 100, 8.0
+        cam_o.location = (0.0, -0.98, 0.06)
+        aim = Vector((0.0, 0.05, 0.085))
+        scene.view_settings.exposure = -0.3
+    cam_o.rotation_euler = (aim - cam_o.location).to_track_quat("-Z", "Y").to_euler()
+    cam.dof.focus_distance = (Vector((root.location.x, -0.02, 0.07 if which != "B" else 0.085)) - cam_o.location).length
+    if which == "A" and FRAMES:  # the blade slides across the room: the site maps the cursor (and the intro) onto it
+        for i in range(FRAMES):
+            slide(-1 + 2 * i / (FRAMES - 1))
+            render_to(OUT.replace("#", f"{i:02d}"))
+        return
+    if which == "A":
+        slide(SLIDE)
+    render_to(OUT)
+
+def slide(k):
+    for o, x in slits:
+        o.location.x = x + k * 0.30
+
+if "--concept" in argv:
+    concept(argv[argv.index("--concept") + 1])
+elif "--macro" in argv:
     # Close details for the editorial pair: the fluted cap, and the name etched into the thick base, in blinds light
     which = argv[argv.index("--macro") + 1]
     title.hide_render = True

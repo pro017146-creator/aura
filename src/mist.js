@@ -7,8 +7,8 @@ gsap.registerPlugin(SplitText);
 
 // Where things are in the rendered hero frames, as fractions of the frame (measured on the renders)
 const SPOTS = {
-  desktop: { box: [0.58, 0.1, 0.845, 0.87], nozzle: [0.695, 0.335], dir: Math.PI * 1.06 },
-  mobile: { box: [0.27, 0.38, 0.73, 0.84], nozzle: [0.47, 0.515], dir: Math.PI * 1.15 },
+  desktop: { box: [0.52, 0.33, 0.70, 0.83], nozzle: [0.61, 0.49], dir: Math.PI * 1.06 },
+  mobile: { box: [0.34, 0.44, 0.66, 0.75], nozzle: [0.5, 0.525], dir: Math.PI * 1.15 },
 };
 
 export function initMist({ frame, kind }) {

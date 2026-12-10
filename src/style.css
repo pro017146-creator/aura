@@ -45,16 +45,16 @@ html.js .blinds { animation: aura-gone 0s 16s forwards; }
 }
 .blinds i {
   flex: 1; display: block; transform-origin: 50% 50%;
-  background: linear-gradient(to bottom, #f4eee5, #ece4d8 70%, #ddd3c5);
-  box-shadow: 0 1px 0 rgba(28, 26, 23, 0.06);
+  background: linear-gradient(to bottom, #2b231d, #241d18 70%, #1d1814);
+  box-shadow: 0 1px 0 rgba(239, 232, 222, 0.05);
   backface-visibility: hidden;
 }
 .blinds__count {
   position: absolute; z-index: 1; left: var(--pad); right: var(--pad); bottom: 6vh;
   display: flex; justify-content: space-between;
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft);
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(239, 232, 222, 0.55);
 }
-.blinds__count b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
+.blinds__count b { font-weight: 400; color: var(--paper); font-variant-numeric: tabular-nums; }
 
 /* the sun as a cursor */
 .has-cursor, .has-cursor * { cursor: none !important; }
@@ -105,17 +105,20 @@ html.js .blinds { animation: aura-gone 0s 16s forwards; }
 }
 .clock { justify-self: end; color: var(--ink); opacity: 0.8; font-variant-numeric: tabular-nums; }
 
-main { position: relative; z-index: 3; }
-.hero { position: relative; height: 100svh; }
+main { position: relative; } /* no stacking context of its own: the hero type blends with the photograph */
+main > :not(.hero) { position: relative; z-index: 3; } /* every later page sits above the falling notes */
+/* the first screen is a dark room cut by one blade of sun: its type is paper on shadow */
+.hero { position: relative; height: 100svh; --ink: var(--paper); color: var(--paper); }
+.bar:not(.is-solid) { --ink: var(--paper); color: var(--paper); mix-blend-mode: difference; } /* readable on shadow and on the blade alike */
+.bar:not(.is-solid) .bar__cta:hover, .bar:not(.is-solid) .bar__cta:focus-visible { color: #1c1a17; }
+html:not(.past-hero) .cursor { --ink: var(--paper); }
+html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
 /* the visible title is part of the rendered photograph; this one is for screen readers */
 .hero__title {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
 }
 /* the photograph settles into paper at the bottom, so the small type is read on calm ground */
-.hero::before {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 42%; pointer-events: none;
-  background: linear-gradient(to bottom, rgba(239, 232, 222, 0), rgba(239, 232, 222, 0.55) 45%, rgba(239, 232, 222, 0.94));
-}
+.hero__note, .hero__cue { mix-blend-mode: difference; } /* paper on shadow, ink on the blade */
 .hero__note {
   position: absolute; left: var(--pad); bottom: 9vh; width: min(360px, 80vw);
 }

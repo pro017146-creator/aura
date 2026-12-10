@@ -8,3 +8,7 @@ renders/
 .env
 .env.*
 !.env.example
+
+# third-party reference images: studied locally, never published
+research/*
+!research/concepts/

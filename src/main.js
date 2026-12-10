@@ -95,13 +95,17 @@ const sample = (img, x, y) => { // the exact paper tone of a render, so a sectio
 };
 
 // ---------- state ----------
-const sun = { pos: (HERO_N - 1) / 2, target: (HERO_N - 1) / 2, lastInput: -10 };
+// the blade of sun rests across the flacon (frame 13); on desktop it follows the cursor to the pixel:
+// measured from the renders, the band's centre sits at x = 0.087 + 0.0385 * frame of the window width
+const REST = 13;
+const sun = { pos: REST, target: REST, lastInput: -10 };
+const bladeAt = (x) => Math.max(0, Math.min(HERO_N - 1, (x - 0.087) / 0.0385));
 const day = { progress: 0, mix: 0 };
 const toPos = (s) => ((Math.max(-1, Math.min(1, s)) + 1) / 2) * (HERO_N - 1);
 
 addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch') return;
-  sun.target = toPos((e.clientX / innerWidth) * 2 - 1);
+  sun.target = bladeAt(e.clientX / innerWidth);
   sun.lastInput = performance.now() / 1000;
 });
 function onTilt(e) {
@@ -249,7 +253,7 @@ let sceneOn = true;   // false once the flacon section covers the photograph: no
 let lastKey = '', lastLine = '';
 function tick(t) {
   if (introDone && day.mix < 1 && S.hero) {
-    if (!reduced && t - sun.lastInput > 4) sun.target = toPos(Math.sin(t * 0.12) * 0.55); // idle: the light breathes
+    if (!reduced && t - sun.lastInput > 4) sun.target = REST + Math.sin(t * 0.12) * 4; // idle: the light breathes over the glass
     sun.pos += (sun.target - sun.pos) * 0.06;
   }
   // phone: the page covers the lower half in every chapter; desktop: only noon's paper band
@@ -301,6 +305,9 @@ ScrollTrigger.create({
 });
 ScrollTrigger.create({
   trigger: '[data-day]', start: 'top 10%', toggleClass: { targets: '.bar', className: 'is-solid' }, end: 'max',
+});
+ScrollTrigger.create({
+  trigger: '[data-day]', start: 'top 50%', toggleClass: { targets: document.documentElement, className: 'past-hero' }, end: 'max',
 });
 ScrollTrigger.create({
   trigger: '[data-flacon]', start: 'top 300%', once: true, onEnter: () => turn.load(),

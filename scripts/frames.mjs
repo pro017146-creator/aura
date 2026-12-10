@@ -34,3 +34,13 @@ if (existsSync('renders/ingredients')) {
     console.log(out, `${(statSync(out).size / 1e3).toFixed(0)} kB`);
   }
 }
+
+// macro details: single stills
+if (existsSync('renders/macro')) {
+  mkdirSync('public/detail', { recursive: true });
+  for (const name of ['cap', 'base']) {
+    const out = `public/detail/${name}.webp`;
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `renders/macro/${name}.png`, '-c:v', 'libwebp', '-quality', '82', out]);
+    console.log(out, `${(statSync(out).size / 1e3).toFixed(0)} kB`);
+  }
+}

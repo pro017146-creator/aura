@@ -4,3 +4,7 @@ shots/
 *.blend1
 blender/aura.blend1
 renders/
+.mcp.json
+.env
+.env.*
+!.env.example

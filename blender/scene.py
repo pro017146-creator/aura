@@ -503,7 +503,25 @@ def finale(focus):
     haze.inputs[1].default_value = 0.06 * (1 - k)
     wk.inputs[1].default_value = 0.15 + 0.85 * k
 
-if "--finale" in argv:
+if "--macro" in argv:
+    # Close details for the editorial pair: the fluted cap, and the name etched into the thick base, in blinds light
+    which = argv[argv.index("--macro") + 1]
+    title.hide_render = True
+    root.location = (0, 0, 0)
+    for o in strips:
+        o.location.x -= BX
+    place_sun(sun_dir(0.35))
+    cam.lens = 100
+    cam.dof.aperture_fstop = 2.8
+    if which == "cap":
+        cam_o.location, aim, focus = (0.07, -0.19, 0.19), Vector((0.0, 0.0, 0.133)), Vector((0.0, -0.012, 0.135))
+        scene.view_settings.exposure -= 0.6  # brushed brass clips before the glass does
+    else:
+        cam_o.location, aim, focus = (-0.05, -0.20, 0.03), Vector((0.0, -0.02, 0.012)), Vector((0.0, -0.023, 0.010))
+    cam_o.rotation_euler = (aim - cam_o.location).to_track_quat("-Z", "Y").to_euler()
+    cam.dof.focus_distance = (focus - cam_o.location).length
+    render_to(OUT)
+elif "--finale" in argv:
     for i in range(max(FRAMES, 1)):
         finale(i / max(FRAMES - 1, 1))
         render_to(OUT.replace("#", f"{i:02d}"))

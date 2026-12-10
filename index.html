@@ -7,8 +7,17 @@
     <title>AURA — Eau de Parfum No. 01</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23EFE8DE'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' text-anchor='middle' fill='%231C1A17'%3EA%3C/text%3E%3C/svg%3E" />
     <meta name="description" content="AURA No. 01. A fragrance that follows the light of one day, from morning to dusk." />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <script>document.documentElement.classList.add('js')</script>
   </head>
   <body>
+    <a class="skip" href="#acquire">Skip to AURA No. 01 — € 165</a>
+    <!-- the photograph without any script: first paint, no-JS, reduced motion, and the fallback if the films fail -->
+    <picture class="hero__still">
+      <source media="(max-aspect-ratio: 9/10)" srcset="hero/mobile/sun_12.webp" width="1080" height="1920" />
+      <img src="hero/desktop/sun_12.webp" width="1920" height="1200" fetchpriority="high" alt="The AURA flacon on warm paper, sunlight falling through venetian blinds across the word AURA." />
+    </picture>
     <canvas id="scene" aria-hidden="true"></canvas>
     <div class="blinds" data-blinds aria-hidden="true">
       <p class="blinds__count"><span>AURA — No. 01</span><span>Opening the blinds <b data-loader>00%</b></span></p>
@@ -19,7 +28,7 @@
       <nav aria-label="Main">
         <a href="#morning">Notes</a>
         <a href="#flacon">Flacon</a>
-        <a href="#acquire">Acquire</a>
+        <a href="#acquire" class="bar__cta"><span class="wide">€ 165 · </span>Acquire</a>
       </nav>
       <p class="clock" aria-hidden="true"><span data-time>07:12</span> · Sun <span data-deg>23</span>°</p>
       <span class="bar__day" data-dayline aria-hidden="true"></span>
@@ -31,6 +40,7 @@
         <div class="hero__note">
           <p class="eyebrow">No. 01 — Eau de Parfum</p>
           <p class="lede">A scent that keeps the hours of one room: cold paper at dawn, warm skin at noon, amber dust at dusk.</p>
+          <a class="hero__buy" href="#acquire">50 ml · € 165 <span aria-hidden="true">→</span></a>
         </div>
         <p class="hero__cue"><span data-cue>Move the light</span> <span class="cue-key">↔</span> · <span data-press>Press the glass</span> · <span data-scroll>Scroll to let the day pass</span></p>
       </section>
@@ -82,7 +92,8 @@
 
       <section class="flacon" id="flacon" aria-labelledby="flacon-title" data-flacon>
         <div class="flacon__stage">
-          <canvas class="flacon__canvas" data-turn data-cursor="Drag" aria-label="The AURA flacon, turning. Drag to rotate." role="img"></canvas>
+          <img class="flacon__still" src="turn/turn_00.webp" width="1200" height="1200" loading="lazy" decoding="async" alt="The AURA flacon close up: a heavy chamfered glass block holding an arched window of rose-amber liquid, under a fluted brass cap." />
+          <canvas class="flacon__canvas" data-turn data-cursor="Drag" aria-hidden="true"></canvas>
           <div class="flacon__glow" aria-hidden="true"></div>
           <div class="flacon__text">
             <p class="eyebrow">The flacon</p>
@@ -98,10 +109,26 @@
         </div>
       </section>
 
+      <section class="detail" aria-labelledby="detail-title">
+        <h2 class="detail__title" id="detail-title">Made to be<br /><em>looked at closely</em></h2>
+        <figure class="detail__a">
+          <div class="detail__frame"><img src="detail/cap.webp" width="1200" height="1500" loading="lazy" decoding="async" alt="Macro of the brass cap: thirty-six vertical flutes catching the light above the glass." /></div>
+          <figcaption><span>01</span>Thirty-six flutes, turned in solid brass</figcaption>
+        </figure>
+        <figure class="detail__b">
+          <div class="detail__frame"><img src="detail/base.webp" width="1200" height="1500" loading="lazy" decoding="async" alt="Macro of the glass base: AURA and N° 01, Eau de Parfum, 50 ml, etched under the rose liquid." /></div>
+          <figcaption><span>02</span>The name, etched into 22&nbsp;mm of glass</figcaption>
+        </figure>
+      </section>
+
       <!-- the last light: dusk through the flacon lands on the paper and gathers into the name -->
       <section class="finale" data-finale aria-label="The last light">
         <div class="finale__stage">
-          <canvas class="finale__canvas" data-fin role="img" aria-label="Evening light passes through the flacon and spells AURA on the paper."></canvas>
+          <picture class="finale__still">
+            <source media="(max-aspect-ratio: 9/10)" srcset="finale/mobile/fin_31.webp" width="900" height="1600" />
+            <img src="finale/desktop/fin_31.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Evening light passes through the flacon and spells AURA on the paper." />
+          </picture>
+          <canvas class="finale__canvas" data-fin aria-hidden="true"></canvas>
           <p class="finale__line" data-fin-line>The last light of the day,<br /><em>kept in glass.</em></p>
         </div>
       </section>
@@ -120,10 +147,17 @@
               <div><dt>On skin</dt><dd>8–10 hours, one long day</dd></div>
               <div><dt>Edition</dt><dd>Batch 001, numbered by hand</dd></div>
             </dl>
+            <fieldset class="sizes">
+              <legend>Size</legend>
+              <label><input type="radio" name="size" value="165" data-size="50 ml" checked /><span>50 ml</span><span>€ 165</span></label>
+              <label><input type="radio" name="size" value="240" data-size="100 ml" /><span>100 ml</span><span>€ 240</span></label>
+              <label><input type="radio" name="size" value="8" data-size="Sample, 2 ml" /><span>Sample, 2 ml</span><span>€ 8</span></label>
+            </fieldset>
             <div class="acquire__row">
-              <p class="acquire__price">€&nbsp;165</p>
-              <a class="acquire__btn" href="#acquire" data-acquire data-cursor="Reserve"><span>Acquire</span><span aria-hidden="true">→</span></a>
+              <p class="acquire__price" aria-live="polite">€&nbsp;<span data-price>165</span></p>
+              <button type="button" class="acquire__btn" data-acquire data-cursor="Add"><span>Add to bag</span><span aria-hidden="true">→</span></button>
             </div>
+            <p class="acquire__ship">Free delivery in the EU · Returns within 30 days · Sample sent with every bottle</p>
             <p class="acquire__note">A portfolio concept. AURA is a fictional house; nothing here is for sale.</p>
           </div>
         </div>

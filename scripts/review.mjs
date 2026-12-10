@@ -31,6 +31,7 @@ for (const [name, vp, mobile] of [['d', { width: 1440, height: 900 }, false], ['
   await at('#noon', 0.3, 'noon');
   await at('#dusk', 0.35, 'dusk');
   await at('#flacon', 0.3, 'flacon');
+  await at('.detail', 0.3, 'detail');
   await at('[data-finale]', 0.6, 'finale');
   await at('#acquire', 0.0, 'acquire');
   await at('#acquire', 0.45, 'acquire2');

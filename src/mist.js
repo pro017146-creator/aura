@@ -84,12 +84,18 @@ export function initMist({ frame, kind }) {
     src.start();
   }
 
+  const COOLDOWN = 650, MAX_PARTS = 900, BURST = 420;
+  let lastSpray = -Infinity;
   function spray() {
+    const now = performance.now();
+    if (now - lastSpray < COOLDOWN) return; // a real atomiser cannot fire faster either
+    lastSpray = now;
     try { hiss(); } catch { /* no audio: the mist still works */ }
     const spot = SPOTS[kind()];
     const [nx, ny] = toScreen(spot.nozzle);
     const scale = Math.min(1, innerWidth / 1440) * 0.6 + 0.4;
-    for (let i = 0; i < 420; i++) {
+    parts.splice(0, Math.max(0, parts.length + BURST - MAX_PARTS)); // the oldest drops go first
+    for (let i = 0; i < BURST; i++) {
       const droplet = i % 3 === 0;
       const a = spot.dir + (Math.random() - 0.5) * (droplet ? 0.7 : 0.45) - Math.random() * 0.1;
       const v = (300 + Math.random() * 1200) * scale;
@@ -101,6 +107,7 @@ export function initMist({ frame, kind }) {
     }
     // the type nearest the nozzle goes first, as if the mist reached it
     const chars = split.chars;
+    gsap.killTweensOf(chars); // a new press restarts the letters from wherever they are
     chars.forEach((ch) => {
       const r = ch.getBoundingClientRect();
       const d = Math.hypot(r.left - nx, r.top - ny);

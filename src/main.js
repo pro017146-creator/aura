@@ -9,6 +9,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { initMist } from './mist.js';
 import { initNotes } from './notes.js';
+import { Seq } from './frames.js';
 import { blinds, sunCursor, riseTitles, slatPages, dayLine, lampOver, magnetic } from './fx.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -30,35 +31,40 @@ const shutters = blinds();
 if (!reduced) document.documentElement.classList.add('motion');
 const setDayLine = dayLine();
 
-function loadSeq(dir, name, n, onEach) {
-  let done = 0;
-  return Promise.all(Array.from({ length: n }, (_, i) =>
-    fetch(`${BASE}${dir}/${name}_${pad(i)}.webp`)
-      .then((r) => r.blob())
-      .then(createImageBitmap)
-      .then((b) => { onEach?.(++done / n); return b; })));
-}
+const frameUrls = (dir, name, n, pick) => (pick ?? [...Array(n).keys()]).map((i) => `${BASE}${dir}/${name}_${pad(i)}.webp`);
+const wait = (ms) => new Promise((go) => setTimeout(go, ms));
+// natural widths of the renders: frames are decoded at the drawn size, never larger than the file
+const SRC_W = { hero: { desktop: 1920, mobile: 1080 }, day: { desktop: 1600, mobile: 900 }, fin: { desktop: 1600, mobile: 900 }, turn: 1200 };
+const HERO_DIM = { desktop: { width: 1920, height: 1200 }, mobile: { width: 1080, height: 1920 } };
 
 const kind = () => (innerWidth / innerHeight < 0.9 ? 'mobile' : 'desktop');
 let current = kind();
-const seqs = { hero: [], day: [], turn: [], fin: [] };
+const S = { hero: null, day: null };
 const engaged = new Promise((go) => {
   for (const e of ['scroll', 'wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, go, { once: true, passive: true });
 });
-function loadScene(k) {
-  const hero = loadSeq(`hero/${k}`, 'sun', HERO_N, (p) => { loader.textContent = `${pad(Math.round(p * 99))}%`; });
+// Reduced motion: no hero film (the still photograph stays), three day frames instead of forty, no turn or finale films.
+function makeScene(k) {
+  S.hero?.dispose();
+  S.day?.dispose();
+  S.hero = reduced ? null : new Seq(frameUrls(`hero/${k}`, 'sun', HERO_N));
+  S.day = new Seq(frameUrls(`day/${k}`, 'day', DAY_N, reduced ? [0, 20, 39] : null), { keep: reduced ? 3 : 4 });
+  sizeScene();
+  lastKey = '';
+  const hero = S.hero ? S.hero.load({ onEach: (p) => { loader.textContent = `${pad(Math.round(p * 99))}%`; } }) : Promise.resolve(0);
+  const day = S.day;
   // the day is only needed once the visitor starts to move, so it does not compete with the first screen
-  hero.then((f) => { if (k === current) seqs.hero = f; })
-    .then(() => engaged)
-    .then(() => loadSeq(`day/${k}`, 'day', DAY_N))
-    .then((f) => { if (k === current) seqs.day = f; })
-    .catch(() => {}); // day frames are optional until rendered
+  hero.then(() => engaged).then(() => day.load());
   return hero;
+}
+function sizeScene() {
+  S.hero?.setWidth(Math.min(canvas.width, SRC_W.hero[current]));
+  S.day?.setWidth(Math.min(canvas.width, SRC_W.day[current]));
 }
 
 // ---------- drawing ----------
 let lift = 0; // fraction of the screen the photograph is raised by (phone chapters: the page covers the lower half)
-function fitWidth(c, x, img, alpha) {
+function fitWidth(c, img, alpha) {
   // Fit width so the title is never cropped; a frame shorter than the screen is pinned to the top
   // and the floor is extended by stretching its last rows.
   const w = c.canvas.width, h = img.height * (w / img.width);
@@ -67,16 +73,26 @@ function fitWidth(c, x, img, alpha) {
   c.drawImage(img, 0, y, w, h);
   if (y + h < c.canvas.height) c.drawImage(img, 0, img.height - 2, img.width, 2, 0, y + h - 1, w, c.canvas.height - y - h + 1);
 }
-function drawSeq(c, frames, pos, alpha, draw = fitWidth, wrap = false) {
-  const n = frames.length;
-  if (!n) return false;
-  const p = wrap ? ((pos % n) + n) % n : Math.min(Math.max(pos, 0), n - 1);
-  const i = Math.floor(p), f = p - i, j = wrap ? (i + 1) % n : Math.min(i + 1, n - 1);
-  draw(c, 0, frames[i], alpha);
-  if (f > 0.002) draw(c, 0, frames[j], alpha * f);
+function drawSeq(c, seq, pos, alpha, draw = fitWidth) {
+  if (!seq) return false;
+  const n = seq.n;
+  const p = seq.wrap ? ((pos % n) + n) % n : Math.min(Math.max(pos, 0), n - 1);
+  seq.want(p);
+  const i = Math.floor(p), f = p - i;
+  const a = seq.near(i);
+  if (!a) return false;
+  draw(c, a, alpha);
+  const b = f > 0.002 && seq.near(i + 1);
+  if (b && b !== a) draw(c, b, alpha * f);
   c.globalAlpha = 1;
   return true;
 }
+const sample = (img, x, y) => { // the exact paper tone of a render, so a section around it has no visible edge
+  const probe = document.createElement('canvas').getContext('2d');
+  probe.drawImage(img, x, y, 16, 16, 0, 0, 1, 1);
+  const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+  return `rgb(${r} ${g} ${b})`;
+};
 
 // ---------- state ----------
 const sun = { pos: (HERO_N - 1) / 2, target: (HERO_N - 1) / 2, lastInput: -10 };
@@ -104,22 +120,23 @@ if ('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matche
 }
 
 function setClock(minutes, deg) {
-  const m = Math.round(minutes);
-  clockEl.textContent = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-  degEl.textContent = Math.round(deg);
+  const m = Math.round(minutes), time = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, d = String(Math.round(deg));
+  if (clockEl.textContent !== time) clockEl.textContent = time; // touch the DOM only when the shown value changes
+  if (degEl.textContent !== d) degEl.textContent = d;
 }
 
 function resize() {
   const dpr = Math.min(devicePixelRatio, 2);
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
+  lastKey = '';
   turn.resize();
   fin.resize();
   if (kind() !== current) {
     current = kind();
-    loadScene(current);
-    if (fin.state.kind) fin.load(); // the finale was already wanted: fetch the other orientation
-  }
+    makeScene(current); // the other orientation's frames; the old ones are closed and dropped
+    if (fin.state.kind) fin.load();
+  } else sizeScene();
 }
 
 // ---------- the flacon: scroll turns it once, dragging adds to it ----------
@@ -127,7 +144,8 @@ const turn = (() => {
   const el = document.querySelector('[data-turn]');
   const c = el.getContext('2d');
   const state = { scroll: 0, drag: 0, vel: 0, dragging: false, lastX: 0 };
-  const square = (cc, _x, img, alpha) => {
+  let seq = null, lastKey = '';
+  const square = (cc, img, alpha) => {
     cc.globalAlpha = alpha;
     cc.drawImage(img, 0, 0, cc.canvas.width, cc.canvas.height);
   };
@@ -149,22 +167,29 @@ const turn = (() => {
       const dpr = Math.min(devicePixelRatio, 2);
       el.width = Math.round(el.clientWidth * dpr);
       el.height = Math.round(el.clientHeight * dpr);
+      seq?.setWidth(Math.min(el.width, SRC_W.turn));
+      lastKey = '';
     },
     draw() {
-      if (!state.dragging && !reduced) { state.drag += state.vel; state.vel *= 0.92; } // a little inertia
-      drawSeq(c, seqs.turn, state.scroll * TURN_N + state.drag, 1, square, true);
+      if (!seq) return;
+      if (!state.dragging) { state.drag += state.vel; state.vel *= 0.92; } // a little inertia
+      const pos = state.scroll * TURN_N + state.drag;
+      const key = `${pos.toFixed(3)}|${seq.version}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      drawSeq(c, seq, pos, 1, square);
     },
     load() {
-      if (this.loading) return;
-      this.loading = loadSeq('turn', 'turn', TURN_N).then((f) => {
-        seqs.turn = f;
-        // the section takes the exact paper tone of the render, so the frame has no visible edge
-        const probe = document.createElement('canvas').getContext('2d');
-        probe.drawImage(f[0], 0, 0, 16, 16, 0, 0, 1, 1); // a corner of empty paper
-        const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
-        document.documentElement.style.setProperty('--turn-bg', `rgb(${r} ${g} ${b})`);
-      }).catch(() => {});
+      if (seq || reduced) return; // reduced motion keeps the still photograph
+      seq = new Seq(frameUrls('turn', 'turn', TURN_N), { keep: 4, wrap: true });
+      seq.setWidth(Math.min(el.width, SRC_W.turn));
+      seq.load().then(() => seq.at(0)).then((f) => {
+        if (!f) return;
+        document.documentElement.style.setProperty('--turn-bg', sample(f, 0, 0)); // a corner of empty paper
+        el.classList.add('is-live');
+      });
     },
+    release() { seq?.release(); lastKey = ''; },
   };
 })();
 
@@ -173,55 +198,70 @@ const fin = (() => {
   const el = document.querySelector('[data-fin]');
   const c = el.getContext('2d');
   const line = document.querySelector('[data-fin-line]');
-  const cover = (cc, _x, img, alpha) => {
+  const cover = (cc, img, alpha) => {
     const k = Math.max(cc.canvas.width / img.width, cc.canvas.height / img.height);
     const w = img.width * k, h = img.height * k;
     cc.globalAlpha = alpha;
     cc.drawImage(img, (cc.canvas.width - w) / 2, (cc.canvas.height - h) / 2, w, h);
   };
   const state = { progress: 0, visible: false, kind: null };
+  let seq = null, lastKey = '', lineOp = '';
   return {
     state,
     resize() {
       const dpr = Math.min(devicePixelRatio, 2);
       el.width = Math.round(el.clientWidth * dpr);
       el.height = Math.round(el.clientHeight * dpr);
+      seq?.setWidth(Math.min(el.width, SRC_W.fin[current]));
+      lastKey = '';
     },
     load() {
-      if (state.kind === current) return;
+      if (reduced || state.kind === current) return;
       state.kind = current;
-      const k = current;
-      loadSeq(`finale/${k}`, 'fin', FIN_N).then((f) => {
-        if (k !== current) return;
-        seqs.fin = f;
-        const probe = document.createElement('canvas').getContext('2d');
-        probe.drawImage(f[0], 0, f[0].height - 16, 16, 16, 0, 0, 1, 1); // a corner of the floor
-        const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
-        document.documentElement.style.setProperty('--fin-bg', `rgb(${r} ${g} ${b})`);
-      }).catch(() => { state.kind = null; });
+      seq?.dispose();
+      const s = seq = new Seq(frameUrls(`finale/${current}`, 'fin', FIN_N), { keep: 3 });
+      s.setWidth(Math.min(el.width, SRC_W.fin[current]));
+      s.load().then(() => s.at(0)).then((f) => {
+        if (!f || s !== seq) return;
+        document.documentElement.style.setProperty('--fin-bg', sample(f, 0, f.height - 16)); // a corner of the floor
+        el.classList.add('is-live');
+      });
     },
     draw() {
       // the word comes into focus over the first 70% of the section, then holds
       const p = Math.min(state.progress / 0.7, 1);
-      drawSeq(c, seqs.fin, p * (FIN_N - 1), 1, cover);
-      line.style.opacity = Math.max(0, (p - 0.85) / 0.15);
+      const op = Math.max(0, (p - 0.85) / 0.15).toFixed(3);
+      if (op !== lineOp) { lineOp = op; line.style.opacity = op; }
+      if (!seq) return;
+      const key = `${p.toFixed(4)}|${seq.version}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      drawSeq(c, seq, p * (FIN_N - 1), 1, cover);
     },
+    release() { seq?.release(); lastKey = ''; },
   };
 })();
 
 // ---------- frame loop ----------
 let introDone = reduced;
 let flaconVisible = false;
+let sceneOn = true;   // false once the flacon section covers the photograph: nothing is drawn, frames are freed
+let lastKey = '', lastLine = '';
 function tick(t) {
-  if (introDone && day.mix < 1) {
+  if (introDone && day.mix < 1 && S.hero) {
     if (!reduced && t - sun.lastInput > 4) sun.target = toPos(Math.sin(t * 0.12) * 0.55); // idle: the light breathes
-    sun.pos += (sun.target - sun.pos) * (reduced ? 1 : 0.06);
+    sun.pos += (sun.target - sun.pos) * 0.06;
   }
   // phone: the page covers the lower half in every chapter; desktop: only noon's paper band
   lift = current === 'mobile' ? day.mix * 0.13 : day.mix * 0.1 * Math.max(0, 1 - Math.abs(day.progress - 0.5) / 0.22);
-  if (day.mix < 1) drawSeq(ctx, seqs.hero, sun.pos, 1);
-  if (day.mix > 0 && !drawSeq(ctx, seqs.day, day.progress * (DAY_N - 1), day.mix)) {
-    drawSeq(ctx, seqs.hero, sun.pos, 1); // day frames not loaded yet
+  const dayPos = reduced ? Math.round(day.progress * 2) : day.progress * (DAY_N - 1);
+  const key = `${sun.pos.toFixed(3)}|${dayPos.toFixed(3)}|${day.mix.toFixed(3)}|${lift.toFixed(4)}|${S.hero?.version}|${S.day?.version}`;
+  if (sceneOn && key !== lastKey) { // redraw only when something on the photograph changed
+    lastKey = key;
+    const heroDrawn = day.mix < 1 && drawSeq(ctx, S.hero, sun.pos, 1);
+    if (!heroDrawn) ctx.clearRect(0, 0, canvas.width, canvas.height); // the still photograph underneath shows through
+    if (day.mix > 0) drawSeq(ctx, S.day, dayPos, day.mix);
+    if (day.mix >= 1) S.hero?.release();
   }
 
   // the clock follows the light: the hero's morning, then the day's hours
@@ -231,7 +271,9 @@ function tick(t) {
     const p = day.progress;
     setClock(7 * 60 + 12 + p * (19 * 60 + 5 - (7 * 60 + 12)), p < 0.5 ? 30 + (58 - 30) * p * 2 : 58 - (58 - 9) * (p - 0.5) * 2);
   }
-  setDayLine(Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)), day.mix < 0.5 ? 0 : day.progress);
+  const read = Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
+  const lineKey = `${read.toFixed(3)}|${day.progress.toFixed(3)}`;
+  if (lineKey !== lastLine) { lastLine = lineKey; setDayLine(read, day.mix < 0.5 ? 0 : day.progress); }
   if (flaconVisible) turn.draw();
   if (fin.state.visible) fin.draw();
 }
@@ -268,7 +310,12 @@ ScrollTrigger.create({
 });
 ScrollTrigger.create({
   trigger: '[data-finale]', start: 'top bottom', end: 'bottom top',
-  onToggle: (st) => { fin.state.visible = st.isActive; },
+  onToggle: (st) => { fin.state.visible = st.isActive; if (!st.isActive) fin.release(); },
+});
+ScrollTrigger.create({ // the flacon section is opaque: once it fills the screen the photograph is not needed
+  trigger: '[data-flacon]', start: 'top top',
+  onEnter: () => { sceneOn = false; S.hero?.release(); S.day?.release(); },
+  onLeaveBack: () => { sceneOn = true; lastKey = ''; },
 });
 ScrollTrigger.create({
   trigger: '[data-finale]', start: 'top top', end: 'bottom bottom',
@@ -276,7 +323,7 @@ ScrollTrigger.create({
 });
 ScrollTrigger.create({
   trigger: '[data-flacon]', start: 'top bottom', end: 'bottom top',
-  onToggle: (st) => { flaconVisible = st.isActive; },
+  onToggle: (st) => { flaconVisible = st.isActive; if (!st.isActive) turn.release(); },
 });
 ScrollTrigger.create({
   trigger: '[data-flacon]', start: 'top top', end: 'bottom bottom',
@@ -290,7 +337,13 @@ if (!reduced) {
       scrollTrigger: { trigger: page.parentElement, start: 'top 55%' },
     });
   });
-  riseTitles('.page__title, .flacon__title, .acquire__title');
+  riseTitles('.page__title, .flacon__title, .detail__title, .acquire__title');
+  // the macro photographs open like a blind drawn up, and settle from a slight zoom
+  gsap.utils.toArray('.detail__frame').forEach((f) => {
+    gsap.timeline({ scrollTrigger: { trigger: f, start: 'top 85%' } })
+      .from(f, { clipPath: 'inset(100% 0 0 0)', duration: 1.4, ease: 'expo.out' })
+      .from(f.querySelector('img'), { scale: 1.18, duration: 2.2, ease: 'expo.out' }, 0);
+  });
   slatPages();
   sunCursor();
   lampOver(document.querySelector('[data-flacon]'));
@@ -301,31 +354,52 @@ if (!reduced) {
   });
 }
 
-document.querySelector('[data-acquire]').addEventListener('click', (e) => {
-  e.preventDefault();
-  e.currentTarget.dataset.done = '';
-  e.currentTarget.firstElementChild.textContent = 'Reserved — demo only';
+const priceEl = document.querySelector('[data-price]');
+const buy = document.querySelector('[data-acquire]');
+document.querySelectorAll('[name="size"]').forEach((r) => r.addEventListener('change', () => {
+  priceEl.textContent = r.value;
+  delete buy.dataset.done;
+  buy.firstElementChild.textContent = 'Add to bag';
+}));
+buy.addEventListener('click', () => {
+  const size = document.querySelector('[name="size"]:checked').dataset.size;
+  buy.dataset.done = '';
+  buy.firstElementChild.textContent = `${size} added — demo only`;
 });
 
 // ---------- start ----------
 resize();
 addEventListener('resize', resize);
-seqs.hero = await loadScene(current);
+// The first screen opens whatever happens to the films: a failed or slow frame never holds the blinds shut.
+const heroOk = await (async () => {
+  try {
+    const loaded = await Promise.race([makeScene(current), wait(12000).then(() => 0)]);
+    if (!S.hero || !loaded) return false;
+    const first = S.hero.blobs.findIndex(Boolean);
+    return !!(await Promise.race([S.hero.at(first), wait(4000)]));
+  } catch {
+    return false;
+  }
+})();
+const still = document.querySelector('.hero__still img');
+const noPhoto = () => document.documentElement.classList.add('no-photo'); // the title is set in type instead
+if (still.complete && !still.naturalWidth) noPhoto(); else still.addEventListener('error', noPhoto);
 gsap.ticker.add(tick);
 if (!reduced) {
-  initMist({ frame: () => seqs.hero[0], kind: () => current });
+  initMist({ frame: () => HERO_DIM[current], kind: () => current });
   engaged.then(() => initNotes(() => ({ active: dayActive, progress: day.progress })));
 }
 
 const ui = '.bar, .hero__cue'; // the hero note is shown at once: it is the first thing to read
 const opening = shutters.open(reduced);
-if (reduced) {
-  gsap.set(canvas, { opacity: 1 });
-  gsap.set(ui, { opacity: 1 });
+gsap.set(canvas, { opacity: 1 });
+if (reduced || !heroOk) {
+  introDone = true;
+  if (reduced) gsap.set(ui, { opacity: 1 });
+  else opening.fromTo(ui, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 1.2, stagger: 0.12, ease: 'power2.out' }, 0.8);
 } else {
   // Intro: the sun crosses the whole window once, then settles where the cursor is
   sun.pos = 0;
-  gsap.set(canvas, { opacity: 1 });
   opening.add(gsap.timeline()
     .to(sun, { pos: HERO_N - 1, duration: 2.6, ease: 'power2.inOut' }, 0.1)
     .to(sun, { pos: () => sun.target, duration: 1.6, ease: 'power3.out', onComplete: () => { introDone = true; } })

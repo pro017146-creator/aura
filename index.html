@@ -10,7 +10,9 @@
   </head>
   <body>
     <canvas id="scene" aria-hidden="true"></canvas>
-    <p class="loader" data-loader aria-hidden="true">00%</p>
+    <div class="blinds" data-blinds aria-hidden="true">
+      <p class="blinds__count"><span>AURA — No. 01</span><span>Opening the blinds <b data-loader>00%</b></span></p>
+    </div>
 
     <header class="bar">
       <a class="wordmark" href="#top">AURA</a>
@@ -20,6 +22,7 @@
         <a href="#acquire">Acquire</a>
       </nav>
       <p class="clock" aria-hidden="true"><span data-time>07:12</span> · Sun <span data-deg>23</span>°</p>
+      <span class="bar__day" data-dayline aria-hidden="true"></span>
     </header>
 
     <main id="top">
@@ -79,15 +82,16 @@
 
       <section class="flacon" id="flacon" aria-labelledby="flacon-title" data-flacon>
         <div class="flacon__stage">
-          <canvas class="flacon__canvas" data-turn aria-label="The AURA flacon, turning. Drag to rotate." role="img"></canvas>
+          <canvas class="flacon__canvas" data-turn data-cursor="Drag" aria-label="The AURA flacon, turning. Drag to rotate." role="img"></canvas>
+          <div class="flacon__glow" aria-hidden="true"></div>
           <div class="flacon__text">
             <p class="eyebrow">The flacon</p>
             <h2 class="flacon__title" id="flacon-title">Heavy glass,<br /><em>quiet metal</em></h2>
             <ol class="specs">
-              <li><span>01</span>Flint glass with a 19&nbsp;mm base, heavy in the hand</li>
-              <li><span>02</span>Collar crimped by hand, brushed champagne brass</li>
-              <li><span>03</span>Cap turned from solid brass, lathe marks left visible</li>
-              <li><span>04</span>Name etched into the glass, never printed</li>
+              <li><span>01</span>A block of flint glass, 7&nbsp;mm walls and a 22&nbsp;mm base</li>
+              <li><span>02</span>Inside, an arched window of scent: the room's window, kept in glass</li>
+              <li><span>03</span>Cap turned from solid brass, fluted like a column</li>
+              <li><span>04</span>Name etched into the base, never printed</li>
             </ol>
             <p class="flacon__hint" data-hint>Drag to turn</p>
           </div>
@@ -105,11 +109,24 @@
       <section class="acquire" id="acquire" aria-labelledby="acquire-title">
         <p class="eyebrow">Eau de Parfum · 50 ml</p>
         <h2 class="acquire__title" id="acquire-title">AURA <em>No.&nbsp;01</em></h2>
-        <div class="acquire__row">
-          <p class="acquire__price">€ 165</p>
-          <a class="acquire__btn" href="#acquire" data-acquire>Acquire<span aria-hidden="true"> →</span></a>
+        <div class="acquire__grid">
+          <figure class="acquire__still">
+            <img src="turn/turn_00.webp" alt="The AURA No. 01 flacon: a heavy glass block with an arched window of rose-amber liquid and a fluted brass cap." width="1200" height="1200" loading="lazy" decoding="async" />
+          </figure>
+          <div class="acquire__body">
+            <dl class="facts">
+              <div><dt>Family</dt><dd>Amber floral, woody</dd></div>
+              <div><dt>Concentration</dt><dd>21% — Eau de Parfum</dd></div>
+              <div><dt>On skin</dt><dd>8–10 hours, one long day</dd></div>
+              <div><dt>Edition</dt><dd>Batch 001, numbered by hand</dd></div>
+            </dl>
+            <div class="acquire__row">
+              <p class="acquire__price">€&nbsp;165</p>
+              <a class="acquire__btn" href="#acquire" data-acquire data-cursor="Reserve"><span>Acquire</span><span aria-hidden="true">→</span></a>
+            </div>
+            <p class="acquire__note">A portfolio concept. AURA is a fictional house; nothing here is for sale.</p>
+          </div>
         </div>
-        <p class="acquire__note">A portfolio concept. AURA is a fictional house; nothing here is for sale.</p>
       </section>
     </main>
 

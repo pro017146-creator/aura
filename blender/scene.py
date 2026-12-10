@@ -48,7 +48,7 @@ frost, _ = principled("Frosted", **{"Base Color": (1, 1, 1, 1), "Transmission We
 liquid, _ = principled("Liquid", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.36})
 add_absorption(liquid, (0.98, 0.5, 0.34, 1), 26.0)  # rose-amber
 
-tube, _ = principled("Tube", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.38})
+tube, _ = principled("Tube", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.40})
 
 metal, mn = principled("BrushedMetal", **{"Base Color": srgb("#D8C3A0"), "Metallic": 1.0, "Roughness": 0.16, "Anisotropic": 0.7})
 # fine lathe marks
@@ -140,27 +140,67 @@ def give(o, mat):
     o.data.materials.append(mat)
 
 # ---------------------------------------------------------------- the flacon (50 ml)
+# Signature shape: a heavy chamfered glass block holding an arched "window" of liquid (the brand's window of light).
 W, D, H = 0.090, 0.046, 0.112
-WALL, BASE, TOPW = 0.0045, 0.019, 0.008
+BASE, TOPW = 0.022, 0.010
+CW, CD = 0.076, 0.035                 # cavity: thick 7 mm side walls, 5.5 mm front/back
+AR = CW / 2                           # arch radius
+AZ = H - TOPW - AR                    # arch centre height
 BX = 0.0 if PORTRAIT else 0.075  # desktop: bottle sits right of centre
-body = rounded_box("Glass", W, D, H, 0.0, 0.011, 0.0035)
+
+def ycyl(name, r, depth, zc, verts=128):
+    """Cylinder whose axis runs front-to-back (Y)."""
+    o = cylinder(name, r, depth, -depth / 2, verts=verts)
+    for v in o.data.vertices:
+        x, y, z = v.co
+        v.co = (x, z, y + zc)
+    return o
+
+def soften(o, width, seg=4, angle=30):
+    m = o.modifiers.new("bev", "BEVEL")
+    m.width, m.segments, m.limit_method, m.angle_limit = width, seg, "ANGLE", math.radians(angle)
+    m.harden_normals = False
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier=m.name)
+
+def arch(name, cw, cd, z0, zc, r, seg=96):
+    """Arched window prism: straight sides from z0 to zc, a semicircle on top, extruded cd deep along Y."""
+    pts = [(-cw / 2, z0), (cw / 2, z0)]
+    pts += [(r * math.cos(math.pi * i / seg), zc + r * math.sin(math.pi * i / seg)) for i in range(seg + 1)]
+    bm = bmesh.new()
+    front = bm.faces.new([bm.verts.new((x, -cd / 2, z)) for x, z in pts])
+    ext = bmesh.ops.extrude_face_region(bm, geom=[front])
+    for v in ext["geom"]:
+        if isinstance(v, bmesh.types.BMVert):
+            v.co.y += cd
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(o)
+    return o
+
+body = rounded_box("Glass", W, D, H, 0.0, 0.010, 0.0, seg=1)   # chamfered vertical edges
+soften(body, 0.0016, seg=5)
 neck = cylinder("neck", 0.0092, 0.009, H - 0.001, bevel=0.0008)
 boolean(body, neck, "UNION")
-cav = rounded_box("cav", W - 2 * WALL, D - 2 * WALL, H - BASE - TOPW, BASE, 0.0075, 0.004)
-bore = cylinder("bore", 0.0052, 0.03, H - TOPW - 0.002)
+cav = arch("cav", CW, CD, BASE, AZ, AR)
+soften(cav, 0.0055, seg=6, angle=40)
+bore = cylinder("bore", 0.0052, 0.03, H - TOPW - 0.004)
 boolean(cav, bore, "UNION")
-cav_copy = cav.copy(); cav_copy.data = cav.data.copy(); scene.collection.objects.link(cav_copy)
 boolean(body, cav, "DIFFERENCE")
 give(body, glass)
 smooth_by_angle(body)
 
-# liquid fills ~80% of the cavity, a hair inside the glass
-liq = rounded_box("Liquid", W - 2 * WALL - 0.0006, D - 2 * WALL - 0.0006, (H - BASE - TOPW) * 0.8, BASE + 0.0003, 0.0072, 0.0035)
-bpy.data.objects.remove(cav_copy)
+# liquid fills the arch to just above its spring line, a hair inside the glass
+FILL = AZ + AR * 0.55
+liq = arch("Liquid", CW - 0.0006, CD - 0.0006, BASE + 0.0003, AZ, AR - 0.0003)
+soften(liq, 0.0052, seg=6, angle=40)
+lid = rounded_box("lid", 0.2, 0.2, 0.2, FILL, 0.0001, 0.0, seg=1)
+boolean(liq, lid, "DIFFERENCE")
+smooth_by_angle(liq)
 give(liq, liquid)
 
-dip = cylinder("DipTube", 0.0011, H - BASE - 0.004, BASE + 0.002, verts=24)
-dip.location.x = 0.0012
+dip = cylinder("DipTube", 0.0007, H - BASE - 0.006, BASE + 0.002, verts=24)
 give(dip, tube)
 
 collar = cylinder("Collar", 0.0118, 0.0085, H + 0.004, bevel=0.0009)
@@ -173,7 +213,13 @@ for i in range(24):  # crimp ridges
 smooth_by_angle(collar)
 actuator = cylinder("Actuator", 0.0078, 0.010, H + 0.0125, bevel=0.0012)
 give(actuator, dark_metal)
-cap = cylinder("Cap", 0.0182, 0.044, H + 0.0115, verts=160, bevel=0.0016)
+cap = cylinder("Cap", 0.0182, 0.044, H + 0.0115, verts=192, bevel=0.0016)
+for i in range(36):  # vertical flutes catch the light like a column
+    a = i / 36 * math.tau
+    fl = cylinder(f"flute{i}", 0.0013, 0.036, H + 0.0155, verts=12)
+    fl.location = (math.cos(a) * 0.0191, math.sin(a) * 0.0191, 0)
+    boolean(cap, fl, "DIFFERENCE")
+smooth_by_angle(cap, 40)
 give(cap, metal)
 
 # etched lettering on the front face
@@ -193,8 +239,9 @@ def text(name, body_txt, size, font, z, mat, extrude=0.00012, spacing=1.0, align
     give(t, mat)
     return t
 
-et1 = text("EtchName", "AURA", 0.0105, "CormorantGaramond-Light.ttf", 0.050, frost, spacing=1.6)
-et2 = text("EtchSub", "N° 01  ·  EAU DE PARFUM  ·  50 ML", 0.0021, "IBMPlexMono-Regular.ttf", 0.043, frost, spacing=1.2)
+# etched into the thick clear base, under the liquid
+et1 = text("EtchName", "AURA", 0.0088, "CormorantGaramond-Light.ttf", 0.0105, frost, spacing=1.6)
+et2 = text("EtchSub", "N° 01  ·  EAU DE PARFUM  ·  50 ML", 0.0019, "IBMPlexMono-Regular.ttf", 0.0052, frost, spacing=1.2)
 for t in (et1, et2):
     t.location.y = -D / 2 + 0.00006
 

@@ -66,7 +66,26 @@ export function initMist({ frame, kind }) {
     return a && x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1];
   };
 
+  // the sound of the press: a short breath of filtered noise, made on the spot (no audio file)
+  let audio;
+  function hiss() {
+    audio ??= new AudioContext();
+    const a = audio, n = a.sampleRate * 0.7;
+    const buf = a.createBuffer(1, n, a.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource(); src.buffer = buf;
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 6200; bp.Q.value = 0.7;
+    const g = a.createGain(), t = a.currentTime;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.16, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+    src.connect(bp).connect(g).connect(a.destination);
+    src.start();
+  }
+
   function spray() {
+    try { hiss(); } catch { /* no audio: the mist still works */ }
     const spot = SPOTS[kind()];
     const [nx, ny] = toScreen(spot.nozzle);
     const scale = Math.min(1, innerWidth / 1440) * 0.6 + 0.4;
@@ -119,7 +138,9 @@ export function initMist({ frame, kind }) {
 
   const hero = document.querySelector('.hero');
   addEventListener('pointermove', (e) => {
-    hero.style.cursor = scrollY < innerHeight * 0.5 && hit(e.clientX, e.clientY) ? 'pointer' : '';
+    const on = scrollY < innerHeight * 0.5 && hit(e.clientX, e.clientY);
+    hero.style.cursor = on ? 'pointer' : '';
+    document.documentElement.toggleAttribute('data-over-glass', on); // the sun cursor reads "Press"
   });
   addEventListener('click', (e) => {
     if (scrollY < innerHeight * 0.5 && hit(e.clientX, e.clientY)) spray();

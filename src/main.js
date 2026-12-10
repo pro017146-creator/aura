@@ -8,6 +8,8 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { initMist } from './mist.js';
+import { initNotes } from './notes.js';
+import { blinds, sunCursor, riseTitles, slatPages, dayLine, lampOver, magnetic } from './fx.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -24,6 +26,9 @@ const loader = document.querySelector('[data-loader]');
 const clockEl = document.querySelector('[data-time]');
 const degEl = document.querySelector('[data-deg]');
 const pad = (n) => String(n).padStart(2, '0');
+const shutters = blinds();
+if (!reduced) document.documentElement.classList.add('motion');
+const setDayLine = dayLine();
 
 function loadSeq(dir, name, n, onEach) {
   let done = 0;
@@ -226,6 +231,7 @@ function tick(t) {
     const p = day.progress;
     setClock(7 * 60 + 12 + p * (19 * 60 + 5 - (7 * 60 + 12)), p < 0.5 ? 30 + (58 - 30) * p * 2 : 58 - (58 - 9) * (p - 0.5) * 2);
   }
+  setDayLine(Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)), day.mix < 0.5 ? 0 : day.progress);
   if (flaconVisible) turn.draw();
   if (fin.state.visible) fin.draw();
 }
@@ -245,6 +251,11 @@ ScrollTrigger.create({
 ScrollTrigger.create({
   trigger: '[data-day]', start: 'top bottom', end: 'top 35%',
   onUpdate: (st) => { day.mix = st.progress; },
+});
+let dayActive = false;
+ScrollTrigger.create({
+  trigger: '[data-day]', start: 'top 45%', end: 'bottom 70%',
+  onToggle: (st) => { dayActive = st.isActive; },
 });
 ScrollTrigger.create({
   trigger: '[data-day]', start: 'top 10%', toggleClass: { targets: '.bar', className: 'is-solid' }, end: 'max',
@@ -274,12 +285,17 @@ ScrollTrigger.create({
 
 if (!reduced) {
   gsap.utils.toArray('.page').forEach((page) => {
-    gsap.from(page.querySelectorAll('.page__title, .page__text, .notes__head, .notes div'), {
+    gsap.from(page.querySelectorAll('.page__text, .notes__head, .notes div'), {
       y: 24, opacity: 0, duration: 1.1, stagger: 0.07, ease: 'power3.out',
       scrollTrigger: { trigger: page.parentElement, start: 'top 55%' },
     });
   });
-  gsap.from('.acquire__title, .acquire__row, .acquire__note', {
+  riseTitles('.page__title, .flacon__title, .acquire__title');
+  slatPages();
+  sunCursor();
+  lampOver(document.querySelector('[data-flacon]'));
+  magnetic(document.querySelector('[data-acquire]'));
+  gsap.from('.acquire__still, .facts div, .acquire__row, .acquire__note', {
     y: 40, opacity: 0, duration: 1.3, stagger: 0.1, ease: 'power3.out',
     scrollTrigger: { trigger: '.acquire', start: 'top 70%' },
   });
@@ -288,7 +304,7 @@ if (!reduced) {
 document.querySelector('[data-acquire]').addEventListener('click', (e) => {
   e.preventDefault();
   e.currentTarget.dataset.done = '';
-  e.currentTarget.textContent = 'Reserved — demo only';
+  e.currentTarget.firstElementChild.textContent = 'Reserved — demo only';
 });
 
 // ---------- start ----------
@@ -296,19 +312,22 @@ resize();
 addEventListener('resize', resize);
 seqs.hero = await loadScene(current);
 gsap.ticker.add(tick);
-if (!reduced) initMist({ frame: () => seqs.hero[0], kind: () => current });
+if (!reduced) {
+  initMist({ frame: () => seqs.hero[0], kind: () => current });
+  engaged.then(() => initNotes(() => ({ active: dayActive, progress: day.progress })));
+}
 
 const ui = '.bar, .hero__cue'; // the hero note is shown at once: it is the first thing to read
-gsap.to(loader, { opacity: 0, duration: 0.6, ease: 'power2.out' });
+const opening = shutters.open(reduced);
 if (reduced) {
   gsap.set(canvas, { opacity: 1 });
   gsap.set(ui, { opacity: 1 });
 } else {
   // Intro: the sun crosses the whole window once, then settles where the cursor is
   sun.pos = 0;
-  gsap.timeline()
-    .fromTo(canvas, { opacity: 0 }, { opacity: 1, duration: 1.2, ease: 'power2.out' }, 0)
+  gsap.set(canvas, { opacity: 1 });
+  opening.add(gsap.timeline()
     .to(sun, { pos: HERO_N - 1, duration: 2.6, ease: 'power2.inOut' }, 0.1)
     .to(sun, { pos: () => sun.target, duration: 1.6, ease: 'power3.out', onComplete: () => { introDone = true; } })
-    .fromTo(ui, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 1.2, stagger: 0.12, ease: 'power2.out' }, 1.6);
+    .fromTo(ui, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 1.2, stagger: 0.12, ease: 'power2.out' }, 1.6), 0.2);
 }

@@ -15,8 +15,8 @@
     <a class="skip" href="#acquire">Skip to AURA No. 01 — € 165</a>
     <!-- the photograph without any script: first paint, no-JS, reduced motion, and the fallback if the films fail -->
     <picture class="hero__still">
-      <source media="(max-aspect-ratio: 9/10)" srcset="hero/mobile/sun_12.webp" width="1080" height="1920" />
-      <img src="hero/desktop/sun_12.webp" width="1920" height="1200" fetchpriority="high" alt="The AURA flacon on black stone, the rose liquid lit from behind, a strip of light on the glass." />
+      <source media="(max-aspect-ratio: 9/10)" srcset="hero/mobile/sun_17.webp" width="1080" height="1920" />
+      <img src="hero/desktop/sun_17.webp" width="2400" height="1200" fetchpriority="high" alt="The AURA flacon on black stone; light through its rose liquid throws an arch onto the dark wall." />
     </picture>
     <canvas id="scene" aria-hidden="true"></canvas>
     <div class="blinds" data-blinds aria-hidden="true">
@@ -42,7 +42,7 @@
           <p class="hero__line">Bottled at the hour the sun is highest.</p>
           <a class="hero__buy" href="#acquire">Reserve 50 ml<i aria-hidden="true"></i><b>€ 165</b></a>
         </div>
-        <p class="hero__cue"><span data-cue>Move the light</span><i class="hero__meter" aria-hidden="true"></i></p>
+        <div class="hero__cue"><span data-cue>Move the light</span><i class="hero__meter" data-meter tabindex="0" role="slider" aria-label="Light" aria-valuemin="0" aria-valuemax="100" aria-valuenow="71"></i><button class="hero__tilt" type="button" data-tilt hidden>Use tilt</button></div>
       </section>
 
       <!-- One day in the room: the photograph behind keeps changing light while each chapter's page slides over it -->
@@ -104,7 +104,7 @@
               <li><span>03</span>Cap turned from solid brass, fluted like a column</li>
               <li><span>04</span>Name etched into the base, never printed</li>
             </ol>
-            <p class="flacon__hint" data-hint>Drag to turn</p>
+            <p class="flacon__hint" data-hint>Scroll turns it · drag to take it</p>
           </div>
         </div>
       </section>

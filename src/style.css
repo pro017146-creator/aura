@@ -27,7 +27,7 @@ a { color: inherit; text-decoration: none; }
 /* the still photograph under the film: first paint, no script, reduced motion, failed frames */
 .hero__still img {
   position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%;
-  object-fit: cover; object-position: 50% 0;
+  object-fit: cover; object-position: 50% 35%; /* = FOCUS in main.js: the film lands on the photograph */
 }
 .skip {
   position: fixed; z-index: 10; left: var(--pad); top: -80px; padding: 10px 16px;
@@ -140,7 +140,11 @@ html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
 }
 
 /* a meter of the light: the dot rides with the softbox, so moving the mouse visibly moves something */
-.hero__meter { position: relative; display: block; width: 168px; height: 1px; justify-self: end; margin: -4px 0 6px; background: rgba(239, 232, 222, 0.3); }
+.hero__meter { position: relative; display: block; width: 168px; height: 1px; justify-self: end; margin: -4px 0 6px; background: rgba(239, 232, 222, 0.3); cursor: ew-resize; touch-action: none; }
+.hero__meter::before { content: ""; position: absolute; inset: -14px 0; } /* a 29px tall target for a 1px line */
+.hero__meter:focus-visible { outline: 1px solid var(--ink); outline-offset: 10px; }
+.hero__tilt { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 1px solid rgba(239, 232, 222, 0.45); border-radius: 999px; padding: 10px 16px; min-height: 40px; }
+.hero__tilt:disabled { border-color: transparent; padding-inline: 0; opacity: 0.7; }
 .hero__meter::after {
   content: ""; position: absolute; top: -3px; left: calc(var(--sun, 0.4) * 100% - 3.5px);
   width: 7px; height: 7px; border-radius: 50%; background: #f6e3c8; box-shadow: 0 0 12px 3px rgba(255, 214, 160, 0.55);
@@ -170,7 +174,7 @@ html:not(.js) .finale__line { opacity: 1; }
     background: linear-gradient(to bottom, rgba(18, 12, 9, 0), rgba(18, 12, 9, 0.82) 55%); }
   .hero__line { white-space: normal; }
   /* the phone keeps one cue, above the line: tilt, and the dot moves with the light */
-  .hero__cue { top: auto; bottom: calc(5vh + 104px); left: var(--pad); right: auto; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 10px; }
+  .hero__cue { top: auto; bottom: calc(5vh + 104px); left: var(--pad); right: auto; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 12px; }
   .hero__meter { width: 72px; margin: 0; }
 }
 
@@ -327,15 +331,18 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 :focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
 
 @media (max-width: 760px) {
-  .chapter { height: 135svh; }
-  .page {
-    top: 50svh; height: 50svh; width: 100%; padding: 18px var(--pad) 3svh; border-right: 0; border-top: 1px solid var(--hair);
-    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; /* never cut: a very short screen scrolls the page */
+  /* phone chapters: first the photograph alone, full screen, like a poster; then the paper page rises over it
+     in the page's own flow, at its natural height (no panel with its own scroll) */
+  .chapter { height: auto; padding-top: 92svh; }
+  .page, .chapter--open .page {
+    position: relative; top: auto; height: auto; width: 100%; padding: 22px var(--pad) 9svh;
+    border-right: 0; border-top: 1px solid var(--hair);
   }
-  .page__title { font-size: 32px; margin: 12px 0 8px; }
-  .page__text { font-size: 16px; line-height: 1.32; margin-bottom: 12px; max-width: none; }
-  .notes__head { margin-bottom: 2px; }
-  .notes div { padding: 5px 0; font-size: 12px; }
+  .page__meta { font-size: 12px; }
+  .page__title { font-size: 44px; margin: 28px 0 16px; }
+  .page__text { font-size: 19px; line-height: 1.38; margin-bottom: 28px; max-width: 32ch; }
+  .notes__head { margin-bottom: 6px; }
+  .notes div { padding: 10px 0; font-size: 13px; }
   .flacon__stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-content: center; gap: 0; padding-top: 64px; }
   .flacon__canvas, .flacon__still { grid-column: 1; grid-row: 1; width: min(92vw, 46svh); }
   .flacon__text { grid-column: 1; grid-row: 2; }
@@ -373,11 +380,6 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 
 /* phones that are short: the page takes more of the screen, the photograph less */
 @media (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
-  .page { top: 36svh; height: 64svh; }
-  .page { padding-top: 14px; }
-  .page__title { font-size: 26px; margin: 8px 0 6px; }
-  .page__text { font-size: 14px; line-height: 1.28; margin-bottom: 8px; }
-  .notes div { padding: 4px 0; font-size: 11px; }
   .flacon__canvas, .flacon__still { width: min(80vw, 34svh); }
   .flacon__title { font-size: 30px; margin-bottom: 10px; }
   .specs li { padding: 4px 0; font-size: 11px; }

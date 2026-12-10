@@ -1,40 +1,89 @@
-# AURA — Design Reference
+# AURA — Design system
 
-Основа: стиль **Visual** с Refero (styles.refero.design/style/d2c0ed7b-c649-4d77-91de-1bd69dd10a9e) —
-«тёплый журнальный зин: тонкая антиква плакатного размера + моноширинные подписи на полях».
-Взяты принципы, не бренд. Палитра и акцент заменены по брифу «Бумага и свет».
-Вторичный ориентир по сдержанности: Kinfolk / Aesop (никаких заливок, действие = текст с волосяной линией).
+**Idea: the architecture of light.** Light builds the page. It sets the composition, reveals the object, links the chapters and carries the brand mark. Every section is a poster first. Motion only adds to a frame that already works when it stands still.
 
-## Цвета
-| Токен | Значение | Роль |
+## Brand mark
+
+- **Wordmark ΛURΛ.** Bodoni Moda outlines with the crossbars of both A removed, so the letters read as beams of light. The spacing is set optically: AU 0.07, UR 0.13, RA 0.025 em. Source: `scripts/wordmark.py`. It is always the SVG, never live text. Uses: hero, bar, acquire.
+- **Symbol: the arch.** It is the arched window inside the flacon. The SVG is `M1 14V5a4 4 0 0 1 8 0v9`, stroke only.
+- **The arch as light.** It appears in exactly these places:
+  - hero: the arch of light on the wall, the signature;
+  - the arch that opens the object chapter;
+  - the macro of the cap, framed as an arch;
+  - the foil on the box;
+  - the favicon.
+
+  Never as a card shape, a button or a decoration on every block.
+
+## Colour
+
+| Token | Value | Role |
 |---|---|---|
-| `--paper` | `#EFE8DE` | фон всей страницы, никогда не белый |
-| `--paper-deep` | `#E4DACB` | тень бумаги, полосы жалюзи днём (multiply) |
-| `--ink` | `#1C1A17` | основной текст, волосяные линии |
-| `--ink-soft` | `#6B6359` | подписи, вторичный текст |
-| `--hair` | `#CFC4B4` | линии 1px |
-| `--dawn` | `#C9D3DA` | холодный утренний свет (только свет, не заливки) |
-| `--noon` | `#F4E6C8` | полуденный свет |
-| `--dusk` | `#E0783A` | закатный свет и свечение жидкости |
-| `--liquid` | `#E9A985` | розово-янтарная жидкость |
+| `--paper` | `#EFE8DE` | pages, type on dark photographs |
+| `--ink` | `#1C1A17` | type on paper |
+| `--ink-soft` | `#5A5249` | secondary labels |
+| `--hair` | `#CFC4B4` | rules |
+| `--dusk` | `#E0783A` | the dusk accent, used once per screen at most |
+| Rose (in the renders) | about `#D9776A` | the liquid; never used as a UI fill |
 
-Цвет приходит **только через свет**: акцент `--dusk` — это луч, а не кнопка. Без градиентных пятен, без теней у блоков.
+Photographs carry the colour. The UI stays paper and graphite. There are no gradients, no glows on UI and no gold.
 
-## Шрифты (локально, @fontsource, OFL)
-- Заголовки: **Cormorant Garamond 300** (кириллица есть). 64–160px, трекинг −0.03em, интерлиньяж 0.9–1.0. Ниже 20px не используется.
-- Подписи, навигация, цены: **IBM Plex Mono 400/500**, 11–14px, UPPERCASE для меток, трекинг +0.04em.
-- Текст абзацев: Plex Mono 14px / 1.6, ширина ≤ 42ch.
+## Type
 
-## Сетка и ритм
-- 12 колонок, поля 4vw; асимметрия: текст занимает колонки 1–5 или 8–12, флакон — противоположную сторону.
-- Между главами 25–40vh воздуха. Разделитель — номер главы моноширинным (`01 / УТРО 07:12`), не линия и не фон.
-- Скругления 0. Тени DOM 0. Единственная «тень» на сайте — от жалюзи.
+| Token | Font | Size | Use |
+|---|---|---|---|
+| display | Bodoni Moda 400 | `clamp(96px, 18vw, 320px)` / 0.8 | hero wordmark only |
+| title | Bodoni Moda 300–400 | `clamp(46px, 5.4vw, 92px)` / 0.94, −0.02em | chapter, flacon, acquire titles |
+| story | Bodoni Moda 300 | `clamp(19px, 1.45vw, 23px)` / 1.4, max 30ch | chapter body |
+| label | Instrument Sans | 11–12px, uppercase, 0.08–0.16em | meta, notes, captions, hints |
 
-## Компоненты
-- Метка главы: mono 11px, `--ink-soft`, время суток как таймкод.
-- Кнопка: текст mono 13px + подчёркивание 1px, при наведении линия «прожигается» светом `--dusk`.
-- Ноты: список mono, ингредиент + происхождение + процент, как этикетка аптекаря.
+- **Phone:** titles 44px, story 19px/1.38, labels 12–13px.
+- **Minimum size:** no text below 11px. Hints are 12px.
+- **Contrast:** type on photographs only sits on dark, flat areas or on a paper page. Never over the bright glass.
 
-## Нельзя
-Белый фон, золото на чёрном, неон, glassmorphism, карточки с иконками, центрированный hero с пятном,
-жирные заголовки, больше одного «цветного» момента на экран.
+## Grid and spacing
+
+- Margin `--pad: 4vw`. Desktop uses a 12-column grid, used asymmetrically: pages hold 42vw or 55vw, and photographs bleed.
+- Vertical rhythm in svh: chapters 135svh, the object 200svh, sections padded 12–20vh.
+- Interactive targets are at least 40px. The 1px light slider has a 29px tall hit area.
+
+## Screens (each one a poster)
+
+| Screen | Composition | Light |
+|---|---|---|
+| Hero | monumental flacon right, wordmark bottom left, the arch of light on the wall between them | cursor brings the arch into focus |
+| Morning | wide shot, the flacon small in a pale room, paper page left | cold, diffuse |
+| Noon | macro through the glass, the page laid low like a sheet | pink, refracted |
+| Dusk | low camera on dark stone, long shadows | amber backlight |
+| The Object | museum plinth: centred, dark studio, specs as a label | studio |
+| Details | two macros off-grid, one framed as an arch | studio |
+| Finale | from inside the glass, the camera pulls back while the caustic gathers into AURA | dusk spot |
+| Acquire | still life with the box, one column of facts, price, one button | quiet |
+
+## Motion
+
+- **Scroll is time.** One scale drives the clock, the light, the active chapter and the day line: 07:12, 12:40 and 19:05 at the chapter starts (`HOURS` in `src/main.js`).
+- **Cuts:**
+  - The same camera crossfades between neighbouring frames.
+  - A new camera set-up is a cut. The next shot is wiped in behind a thin blade of light, never dissolved, so there is no double exposure.
+  - Hero to morning uses the same blade.
+- **Reveals:** each kind of element has its own: blinds closing (pages), the arch opening (object), a blind drawn up (macros), a rise (titles). No single fade-up for everything.
+- **Easing:** `power3.out` / `expo.out` for entrances, `none` for anything scrubbed.
+- **Reduced motion:** stills only. No films, no reveals, no mist.
+
+## Images
+
+- Everything is our own Cycles renders. There are no stock images and no other people's models.
+- **Placement:** frames are scaled to cover and placed like `object-position: 50% 35%`. They are never stretched. Desktop hero frames are rendered at 2:1, phone frames at 9:16, so 16:9, 16:10, 4:3 and 21:9 crop only margins.
+- **Still and film:** the still `<img>` under the film uses the same placement, so the film starts exactly on it.
+- **Formats:** WebP q82. Films stream through `src/frames.js` with a bounded cache.
+
+## Interaction
+
+- **Light (hero):**
+  - mouse x;
+  - finger drag on the hero;
+  - the light slider (arrows, Home/End, drag);
+  - tilt, only after the visitor presses "Use tilt", never asked for by surprise.
+- **Object:** scroll turns it until the visitor drags. From then on the hand owns it and the hint says so. Scrolling on gives it back without a jump.
+- **Spray:** click or tap on the flacon in the hero.

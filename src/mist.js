@@ -7,7 +7,7 @@ gsap.registerPlugin(SplitText);
 
 // Where things are in the rendered hero frames, as fractions of the frame (measured on the renders)
 const SPOTS = {
-  desktop: { box: [0.585, 0.07, 0.87, 0.9], nozzle: [0.715, 0.315], dir: Math.PI * 1.04 },
+  desktop: { box: [0.568, 0.07, 0.796, 0.9], nozzle: [0.672, 0.315], dir: Math.PI * 1.04 },
   mobile: { box: [0.3, 0.3, 0.71, 0.72], nozzle: [0.49, 0.415], dir: Math.PI * 1.15 },
 };
 
@@ -52,13 +52,12 @@ export function initMist({ frame, kind }) {
   let parts = [];
   let running = false;
 
-  // frame fraction -> CSS pixels, matching how the hero frame is drawn (fit to width, top-pinned when short)
+  // frame fraction -> CSS pixels, matching how the hero frame is drawn (cover, placed at 50% 35% like the still)
   const toScreen = ([fx, fy]) => {
     const f = frame();
     if (!f) return null;
-    const h = innerWidth * (f.height / f.width);
-    const y0 = h >= innerHeight ? (innerHeight - h) / 2 : 0;
-    return [fx * innerWidth, y0 + fy * h];
+    const k = Math.max(innerWidth / f.width, innerHeight / f.height), w = f.width * k, h = f.height * k;
+    return [(innerWidth - w) * 0.5 + fx * w, (innerHeight - h) * 0.35 + fy * h];
   };
   const hit = (x, y) => {
     const [x0, y0, x1, y1] = SPOTS[kind()].box;

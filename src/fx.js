@@ -74,7 +74,8 @@ export function slatPages() {
     gsap.fromTo(page, { '--slat': 0 }, {
       '--slat': 1, ease: 'none',
       scrollTrigger: {
-        trigger: ch, start: 'top bottom', end: 'top 25%', scrub: true,
+        // phones: the page itself rises after the full-screen photograph, so the slats close as it comes up
+        ...(matchMedia('(max-width: 760px)').matches ? { trigger: page, start: 'top bottom', end: 'top 72%' } : { trigger: ch, start: 'top bottom', end: 'top 25%' }), scrub: true,
         onLeave: () => page.classList.add('is-shut'), onEnterBack: () => page.classList.remove('is-shut'),
       },
     });

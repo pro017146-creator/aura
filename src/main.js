@@ -19,6 +19,25 @@ gsap.registerPlugin(ScrollTrigger);
 //   day   — 40 frames from morning to dusk, driven by scroll through the chapters
 //   turn  — 48 frames of the flacon turning, driven by scroll and drag
 const HERO_N = 24, DAY_N = 40, TURN_N = 48, FIN_N = 32;
+const DAY_CUTS = [Math.round(DAY_N / 3), Math.round((2 * DAY_N) / 3)]; // the three camera set-ups, as rendered
+
+// One clock for the whole page. Each chapter opens at its own hour; the light, the chapter label, the day line
+// and the shown time are all read from this one scale.
+// the knots sit where each chapter's page has settled on screen (60% into the chapter): there the clock reads
+// exactly the chapter's label
+const AT = (i) => (i + 0.6) / 3;
+const HOURS = [[0, 6 * 60 + 40], [AT(0), 7 * 60 + 12], [AT(1), 12 * 60 + 40], [AT(2), 19 * 60 + 5], [1, 19 * 60 + 30]];
+const SUN_DEG = [[0, 12], [AT(0), 18], [AT(1), 58], [AT(2), 9], [1, 5]];
+const along = (knots, p) => {
+  for (let i = 1; i < knots.length; i++) {
+    if (p <= knots[i][0]) {
+      const [p0, v0] = knots[i - 1], [p1, v1] = knots[i];
+      return v0 + ((v1 - v0) * (p - p0)) / (p1 - p0);
+    }
+  }
+  return knots[knots.length - 1][1];
+};
+console.assert(along(HOURS, AT(0)) === 432 && along(HOURS, AT(1)) === 760 && along(HOURS, AT(2)) === 1145, 'chapter hours');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BASE = import.meta.env.BASE_URL;
 const canvas = document.getElementById('scene');
@@ -34,8 +53,8 @@ const setDayLine = dayLine();
 const frameUrls = (dir, name, n, pick) => (pick ?? [...Array(n).keys()]).map((i) => `${BASE}${dir}/${name}_${pad(i)}.webp`);
 const wait = (ms) => new Promise((go) => setTimeout(go, ms));
 // natural widths of the renders: frames are decoded at the drawn size, never larger than the file
-const SRC_W = { hero: { desktop: 1920, mobile: 1080 }, day: { desktop: 1600, mobile: 900 }, fin: { desktop: 1600, mobile: 900 }, turn: 1200 };
-const HERO_DIM = { desktop: { width: 1920, height: 1200 }, mobile: { width: 1080, height: 1920 } };
+const SRC_W = { hero: { desktop: 2400, mobile: 1080 }, day: { desktop: 1600, mobile: 900 }, fin: { desktop: 1600, mobile: 900 }, turn: 1200 };
+const HERO_DIM = { desktop: { width: 2400, height: 1200 }, mobile: { width: 1080, height: 1920 } };
 
 const kind = () => (innerWidth / innerHeight < 0.9 ? 'mobile' : 'desktop');
 let current = kind();
@@ -49,6 +68,7 @@ function makeScene(k) {
   S.day?.dispose();
   S.hero = reduced ? null : new Seq(frameUrls(`hero/${k}`, 'sun', HERO_N));
   S.day = new Seq(frameUrls(`day/${k}`, 'day', DAY_N, reduced ? [0, 20, 39] : null), { keep: reduced ? 3 : 4 });
+  S.day.cuts = reduced ? null : DAY_CUTS;
   sizeScene();
   lastKey = '';
   const hero = S.hero ? S.hero.load({ onEach: (p) => { loader.textContent = `${pad(Math.round(p * 99))}%`; } }) : Promise.resolve(0);
@@ -64,16 +84,31 @@ function sizeScene() {
 
 // ---------- drawing ----------
 let lift = 0; // fraction of the screen the photograph is raised by (phone chapters: the page covers the lower half)
-function fitWidth(c, img, alpha) {
-  // Fit width so the title is never cropped; a frame shorter than the screen is pinned to the top
-  // and the floor is extended by stretching its last rows.
-  const w = c.canvas.width, h = img.height * (w / img.width);
-  const y = (h >= c.canvas.height ? (c.canvas.height - h) / 2 : 0) - lift * c.canvas.height;
+// Cover the screen, never stretch: the frame is scaled to fill and placed like CSS object-position (fx, fy),
+// the same rule as the still <img> under the canvas, so the first film frame lands exactly on the photograph.
+// The renders carry the margins: hero frames are 2:1 on desktop, 9:16 on phones.
+const coverAt = (fx, fy) => (c, img, alpha) => {
+  const W = c.canvas.width, H = c.canvas.height, k = Math.max(W / img.width, H / img.height);
+  const w = img.width * k, h = img.height * k;
   c.globalAlpha = alpha;
-  c.drawImage(img, 0, y, w, h);
-  if (y + h < c.canvas.height) c.drawImage(img, 0, img.height - 2, img.width, 2, 0, y + h - 1, w, c.canvas.height - y - h + 1);
+  c.drawImage(img, (W - w) * fx, (H - h) * fy - lift * H, w, h);
+};
+const fitCover = coverAt(0.5, 0.35); // hero: same as the still's object-position
+const dayCover = coverAt(0.5, 0.62); // the day's 16:10 shots keep the flacon's base on ultra-wide screens
+// A change of camera is a cut, not a dissolve: the next shot is wiped in behind a thin blade of light, so two
+// different set-ups never sit on top of each other as a double exposure.
+function blade(c, f, drawB) {
+  const W = c.canvas.width, H = c.canvas.height, x = W * f;
+  c.save();
+  c.beginPath(); c.rect(0, 0, x, H); c.clip();
+  drawB();
+  c.restore();
+  const g = c.createLinearGradient(x - W * 0.04, 0, x + W * 0.012, 0);
+  g.addColorStop(0, 'rgba(255, 214, 180, 0)'); g.addColorStop(0.75, 'rgba(255, 226, 200, 0.55)'); g.addColorStop(1, 'rgba(255, 226, 200, 0)');
+  c.globalAlpha = Math.sin(Math.PI * f); c.fillStyle = g; c.fillRect(x - W * 0.04, 0, W * 0.052, H);
+  c.globalAlpha = 1;
 }
-function drawSeq(c, seq, pos, alpha, draw = fitWidth) {
+function drawSeq(c, seq, pos, alpha, draw = fitCover) {
   if (!seq) return false;
   const n = seq.n;
   const p = seq.wrap ? ((pos % n) + n) % n : Math.min(Math.max(pos, 0), n - 1);
@@ -83,7 +118,10 @@ function drawSeq(c, seq, pos, alpha, draw = fitWidth) {
   if (!a) return false;
   draw(c, a, alpha);
   const b = f > 0.002 && seq.near(i + 1);
-  if (b && b !== a) draw(c, b, alpha * f);
+  if (b && b !== a) {
+    if (seq.cuts?.includes(i + 1)) blade(c, f, () => draw(c, b, alpha)); // a new camera set-up
+    else draw(c, b, alpha * f); // the same camera: the light moves between neighbouring frames
+  }
   c.globalAlpha = 1;
   return true;
 }
@@ -95,8 +133,8 @@ const sample = (img, x, y) => { // the exact paper tone of a render, so a sectio
 };
 
 // ---------- state ----------
-// a strip of light rests on the glass (frame 9); the cursor's x slides it across the front face
-const REST = 9;
+// the light rests where the arch on the wall is in focus (frame 17); the cursor's x moves it in and out of focus
+const REST = 17;
 const sun = { pos: REST, target: REST, lastInput: -10 };
 const bladeAt = (x) => Math.max(0, Math.min(HERO_N - 1, x * (HERO_N - 1)));
 const day = { progress: 0, mix: 0 };
@@ -112,13 +150,35 @@ function onTilt(e) {
   sun.target = toPos(e.gamma / 25);
   sun.lastInput = performance.now() / 1000;
 }
+// Tilt is never asked for by surprise: a button turns it on. Without it (or if refused) a finger or the slider moves the light.
+const tiltBtn = document.querySelector('[data-tilt]');
 if ('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) {
-  document.querySelector('[data-cue]').textContent = 'Tilt or drag the light';
-  const ask = DeviceOrientationEvent.requestPermission;
-  if (typeof ask === 'function') {
-    addEventListener('touchend', () => ask().then((r) => r === 'granted' && addEventListener('deviceorientation', onTilt)).catch(() => {}), { once: true });
-  } else addEventListener('deviceorientation', onTilt);
+  tiltBtn.hidden = false;
+  tiltBtn.addEventListener('click', async () => {
+    const ask = DeviceOrientationEvent.requestPermission;
+    let ok = true;
+    if (typeof ask === 'function') ok = await ask().then((r) => r === 'granted').catch(() => false);
+    if (ok) addEventListener('deviceorientation', onTilt);
+    tiltBtn.textContent = ok ? 'Tilt is on' : 'Tilt refused — drag instead';
+    tiltBtn.disabled = true;
+  });
 }
+
+// the meter under the cue is a real slider: arrows, Home/End and dragging move the light
+const meter = document.querySelector('[data-meter]');
+const setLight = (pos) => {
+  sun.target = Math.max(0, Math.min(HERO_N - 1, pos));
+  sun.lastInput = performance.now() / 1000 + 6; // keyboard and slider input holds longer than a passing cursor
+};
+meter.addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+  if (step) { e.preventDefault(); setLight(Math.round(sun.target) + step); }
+  else if (e.key === 'Home') { e.preventDefault(); setLight(0); }
+  else if (e.key === 'End') { e.preventDefault(); setLight(HERO_N - 1); }
+});
+const meterAt = (e) => { const r = meter.getBoundingClientRect(); setLight(((e.clientX - r.left) / r.width) * (HERO_N - 1)); };
+meter.addEventListener('pointerdown', (e) => { meter.setPointerCapture(e.pointerId); meterAt(e); });
+meter.addEventListener('pointermove', (e) => { if (meter.hasPointerCapture(e.pointerId)) meterAt(e); });
 
 // touch: a finger on the first screen moves the light too, for phones without motion sensors or when they are refused
 if (matchMedia('(pointer: coarse)').matches) {
@@ -152,7 +212,10 @@ function resize() {
 const turn = (() => {
   const el = document.querySelector('[data-turn]');
   const c = el.getContext('2d');
-  const state = { scroll: 0, drag: 0, vel: 0, dragging: false, lastX: 0 };
+  // Scroll turns the flacon until the visitor takes it: from the first drag the hand owns it and scrolling
+  // no longer moves it (no jump), until the section is left. The hint says who is turning it.
+  const state = { scroll: 0, drag: 0, vel: 0, dragging: false, lastX: 0, hand: false, held: 0 };
+  const hint = document.querySelector('[data-hint]');
   let seq = null, lastKey = '';
   const square = (cc, img, alpha) => {
     cc.globalAlpha = alpha;
@@ -160,7 +223,7 @@ const turn = (() => {
   };
   el.addEventListener('pointerdown', (e) => {
     state.dragging = true; state.lastX = e.clientX; el.setPointerCapture(e.pointerId);
-    document.querySelector('[data-hint]').style.opacity = 0;
+    if (!state.hand) { state.hand = true; state.held = state.scroll; hint.textContent = 'In your hand — scroll on to let go'; }
   });
   el.addEventListener('pointermove', (e) => {
     if (!state.dragging) return;
@@ -182,7 +245,7 @@ const turn = (() => {
     draw() {
       if (!seq) return;
       if (!state.dragging) { state.drag += state.vel; state.vel *= 0.92; } // a little inertia
-      const pos = state.scroll * TURN_N + state.drag;
+      const pos = (state.hand ? state.held : state.scroll) * TURN_N + state.drag;
       const key = `${pos.toFixed(3)}|${seq.version}`;
       if (key === lastKey) return;
       lastKey = key;
@@ -198,7 +261,10 @@ const turn = (() => {
         el.classList.add('is-live');
       });
     },
-    release() { seq?.release(); lastKey = ''; },
+    release() {
+      seq?.release(); lastKey = '';
+      if (state.hand) { state.drag += (state.held - state.scroll) * TURN_N; state.hand = false; hint.textContent = 'Scroll turns it · drag to take it'; }
+    },
   };
 })();
 
@@ -259,30 +325,35 @@ let sceneOn = true;   // false once the flacon section covers the photograph: no
 let lastKey = '', lastLine = '';
 function tick(t) {
   if (introDone && day.mix < 1 && S.hero) {
-    if (!reduced && t - sun.lastInput > 4) sun.target = REST + Math.sin(t * 0.12) * 4; // idle: the light breathes over the glass
+    if (!reduced && t - sun.lastInput > 4) sun.target = REST + Math.sin(t * 0.12) * 2.5; // idle: the arch breathes in and out of focus
     sun.pos += (sun.target - sun.pos) * 0.06;
   }
   // phone: the page covers the lower half in every chapter; desktop: the day's frames sit below the solid bar,
   // so the cap is never cut by it
-  lift = current === 'mobile' ? day.mix * 0.13 : -day.mix * 64 / innerHeight;
-  const dayPos = reduced ? Math.round(day.progress * 2) : day.progress * (DAY_N - 1);
+  lift = current === 'mobile' ? 0 : -day.mix * 64 / innerHeight; // phone chapters show the whole photograph first
+  // each chapter plays its own camera's frames; the cut (blade) falls exactly on the chapter change
+  const dayPos = reduced ? Math.round(day.progress * 2) : along([[0, 0], [1 / 3, DAY_CUTS[0] - 0.5], [2 / 3, DAY_CUTS[1] - 0.5], [1, DAY_N - 1]], day.progress);
   const key = `${sun.pos.toFixed(3)}|${dayPos.toFixed(3)}|${day.mix.toFixed(3)}|${lift.toFixed(4)}|${S.hero?.version}|${S.day?.version}`;
   if (sceneOn && key !== lastKey) { // redraw only when something on the photograph changed
     lastKey = key;
     const heroDrawn = day.mix < 1 && drawSeq(ctx, S.hero, sun.pos, 1);
     if (!heroDrawn) ctx.clearRect(0, 0, canvas.width, canvas.height); // the still photograph underneath shows through
-    if (day.mix > 0) drawSeq(ctx, S.day, dayPos, day.mix);
+    // hero -> morning is a cut too: the light opens the morning room across the screen
+    if (day.mix >= 1) drawSeq(ctx, S.day, dayPos, 1, dayCover);
+    else if (day.mix > 0) blade(ctx, day.mix, () => drawSeq(ctx, S.day, dayPos, 1, dayCover));
     if (day.mix >= 1) S.hero?.release();
   }
 
-  // the clock follows the light: the hero's morning, then the day's hours
-  if (day.mix < 1) heroCue.style.setProperty('--sun', (sun.pos / (HERO_N - 1)).toFixed(3));
-  const s = (sun.pos / (HERO_N - 1)) * 2 - 1;
-  if (day.mix < 0.5) setClock(7 * 60 + 12 + s * 38, 30 + s * 6);
-  else {
-    const p = day.progress;
-    setClock(7 * 60 + 12 + p * (19 * 60 + 5 - (7 * 60 + 12)), p < 0.5 ? 30 + (58 - 30) * p * 2 : 58 - (58 - 9) * (p - 0.5) * 2);
+  // the clock follows the light: before the day starts the cursor holds the dawn (06:00 to 06:40),
+  // then the day's one scale (see HOURS)
+  const s = sun.pos / (HERO_N - 1);
+  if (day.mix < 1) {
+    heroCue.style.setProperty('--sun', s.toFixed(3));
+    const v = String(Math.round(s * 100));
+    if (meter.getAttribute('aria-valuenow') !== v) meter.setAttribute('aria-valuenow', v);
   }
+  if (day.mix < 0.5) setClock(6 * 60 + s * 40, 4 + s * 8); // before the day: dawn, up to the morning's first minutes
+  else setClock(along(HOURS, day.progress), along(SUN_DEG, day.progress));
   const read = Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
   const lineKey = `${read.toFixed(3)}|${day.progress.toFixed(3)}`;
   if (lineKey !== lastLine) { lastLine = lineKey; setDayLine(read, day.mix < 0.5 ? 0 : day.progress); }
@@ -298,10 +369,14 @@ if (lenis) {
   gsap.ticker.lagSmoothing(0);
 }
 
-ScrollTrigger.create({
-  trigger: '[data-day]', start: 'top top', end: 'bottom bottom',
-  onUpdate: (st) => { day.progress = st.progress; },
-});
+// the day's progress is counted per chapter, so the camera cut, the clock and the label change together,
+// at the moment the next chapter's page comes up
+gsap.utils.toArray('.day .chapter').forEach((ch, i, all) => ScrollTrigger.create({
+  trigger: ch, start: 'top 60%', end: 'bottom 60%',
+  onUpdate: (st) => { day.progress = (i + st.progress) / all.length; },
+  onLeave: () => { day.progress = (i + 1) / all.length; },
+  onLeaveBack: () => { day.progress = i / all.length; },
+}));
 ScrollTrigger.create({
   trigger: '[data-day]', start: 'top bottom', end: 'top 35%',
   onUpdate: (st) => { day.mix = st.progress; },

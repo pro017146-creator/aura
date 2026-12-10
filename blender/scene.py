@@ -616,8 +616,10 @@ def area(name, size, size_y, energy, loc, aim, color=(1, 0.97, 0.93), cam=False,
     o.visible_camera = cam
     return o
 
+WIDE = "--wide" in argv  # desktop hero at 2:1: the same vertical framing as 16:10, more room at the sides for any screen
 def aim_cam(loc, aim, lens, fstop, focus):
     cam.lens, cam.dof.aperture_fstop = lens, fstop
+    if WIDE: cam.sensor_fit, cam.sensor_height = "VERTICAL", cam.sensor_width / 1.6
     cam_o.location = loc
     cam_o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     cam.dof.focus_distance = (Vector(focus) - Vector(loc)).length
@@ -711,6 +713,11 @@ def hero(which):
         # the cursor's light: one tall soft strip that only the glass and the cap see, sliding left to right
         global SWEEP
         SWEEP = softbox("Sweep", 0.09, 0.5, (0.0, -0.30, 0.12), (0, 0, 0.09), float(os.environ.get("SWEEP_E", "8")))
+        glass_only = bpy.data.collections.new("SweepReceivers")  # the sweep lights the flacon only: no white streak on the stone
+        for ob in bpy.data.objects:
+            if ob.type in {"MESH", "CURVE", "FONT"} and ob.name not in {"Floor", "Wall"} and ob is not SWEEP and not ob.name.startswith(("Key", "Cap", "Fill", "Sweep")):
+                glass_only.objects.link(ob)
+        SWEEP.light_linking.receiver_collection = glass_only
         scene.view_settings.exposure = -0.4
         a_light(os.environ.get("LIGHT", "1"))  # set-up 1 chosen: research/hero/L.png
         if PORTRAIT:
@@ -850,12 +857,15 @@ def hero(which):
             render_to(OUT.replace("#", f"{i:02d}"))
         return
     if which == "A" and FRAMES:  # the site maps the cursor (and the intro) onto these
+        arch_light()
         for i in range(FRAMES):
+            arch_to(-1 + 2 * i / (FRAMES - 1))
             sweep_to(-1 + 2 * i / (FRAMES - 1))
             render_to(OUT.replace("#", f"{i:02d}"))
         return
     if which == "A":
         sweep_to(float(os.environ.get("SWEEP_K", "0.2")))
+        if os.environ.get("ARCH"): arch_light(); arch_to(float(os.environ.get("SWEEP_K", "0.2")))
     render_to(OUT)
 
 # One day on the stone: (t, wall colour, liquid glow, exposure). Sun and blinds come from set_day().
@@ -922,6 +932,62 @@ def a_shot(ch, k):
         scene.view_settings.exposure = 0.2
         if PORTRAIT: aim_cam((0.03, -0.42, 0.03), (0.0, 0.0, 0.075), 40, 5.6, (0, -0.02, 0.07))
         else: aim_cam((-0.13 - 0.01 * k, -0.5, 0.03), (-0.13, 0.0, 0.06), 40, 5.6, (0, -0.02, 0.07))
+
+ARCH = None
+ARCH_K = float(os.environ.get("ARCH_K", "0.45"))  # where on the cursor's path the light comes into focus
+def arch_light():
+    """The signature: light passing through the flacon throws its arched window onto the wall; only at one angle of
+    the light does the caustic come into focus as the AURA arch. A gobo spot that only the wall receives."""
+    global ARCH
+    O = bpy.data.objects
+    wy = float(os.environ.get("WALL_Y", "0.09"))  # the wall comes closer: the arch must be sharp enough to read
+    O["Wall"].location.y = wy
+    L = bpy.data.lights.new("ArchSpot", "SPOT")
+    L.spot_size, L.spot_blend, L.shadow_soft_size, L.energy = math.radians(60), 0.0, 0.0, 1.0  # the mask, not the cone, shapes the light
+    L.color = (1.0, 0.56, 0.46); L.use_nodes = True; L.use_shadow = False
+    o = bpy.data.objects.new("ArchSpot", L); scene.collection.objects.link(o)
+    px, pz = ("0.075", "0.025") if PORTRAIT else ("-0.07", "0.03")  # phone: the arch stands behind the flacon, a niche of light
+    tgt = Vector((float(os.environ.get("ARCH_X", px)), O["Wall"].location.y, float(os.environ.get("ARCH_Z", pz))))
+    o.location = Vector((0.16, -0.9, 0.2))
+    o.rotation_euler = (tgt - o.location).to_track_quat("-Z", "Y").to_euler()
+    o.visible_camera = False
+    wall = bpy.data.collections.new("WallOnly"); wall.objects.link(O["Wall"])
+    o.light_linking.receiver_collection = wall
+    nt = L.node_tree; N = nt.nodes.new; ln = nt.links.new
+    tc = N("ShaderNodeTexCoord"); sep = N("ShaderNodeSeparateXYZ"); ln(tc.outputs["Normal"], sep.inputs[0])
+    dx = N("ShaderNodeMath"); dx.operation = "DIVIDE"; ln(sep.outputs[0], dx.inputs[0]); ln(sep.outputs[2], dx.inputs[1])
+    dy = N("ShaderNodeMath"); dy.operation = "DIVIDE"; ln(sep.outputs[1], dy.inputs[0]); ln(sep.outputs[2], dy.inputs[1])
+    comb = N("ShaderNodeCombineXYZ"); ln(dx.outputs[0], comb.inputs[0]); ln(dy.outputs[0], comb.inputs[1])
+    nz = N("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 30.0; nz.inputs["Detail"].default_value = 3.0
+    ln(comb.outputs[0], nz.inputs["Vector"])
+    cen = N("ShaderNodeVectorMath"); cen.operation = "SUBTRACT"; ln(nz.outputs["Color"], cen.inputs[0]); cen.inputs[1].default_value = (0.5, 0.5, 0.5)
+    amt = N("ShaderNodeVectorMath"); amt.operation = "SCALE"; ln(cen.outputs[0], amt.inputs[0])
+    add = N("ShaderNodeVectorMath"); add.operation = "ADD"; ln(comb.outputs[0], add.inputs[0]); ln(amt.outputs[0], add.inputs[1])
+    mp = N("ShaderNodeMapping"); ln(add.outputs[0], mp.inputs["Vector"])
+    sx = float(os.environ.get("ARCH_S", "6" if PORTRAIT else "10")); mp.inputs["Scale"].default_value = (sx, -sx * 0.72, 1)  # flipped so the arch stands; no offset: ARCH_X/Z were tuned by eye for this mapping
+    img = N("ShaderNodeTexImage"); img.image = bpy.data.images.load(os.path.join(ROOT, "gobo_arch.png")); img.extension = "CLIP"
+    ln(mp.outputs[0], img.inputs["Vector"])
+    soft = N("ShaderNodeTexImage"); soft.image = bpy.data.images.load(os.path.join(ROOT, "gobo_arch_soft.png")); soft.extension = "CLIP"
+    ln(mp.outputs[0], soft.inputs["Vector"])
+    foc = N("ShaderNodeMix"); foc.data_type = "RGBA"; ln(soft.outputs["Color"], foc.inputs[6]); ln(img.outputs["Color"], foc.inputs[7])
+    vor = N("ShaderNodeTexVoronoi"); vor.feature = "DISTANCE_TO_EDGE"; vor.inputs["Scale"].default_value = 120.0
+    ln(add.outputs[0], vor.inputs["Vector"])
+    net = N("ShaderNodeMapRange"); ln(vor.outputs["Distance"], net.inputs[0])
+    net.inputs[1].default_value, net.inputs[2].default_value, net.inputs[3].default_value, net.inputs[4].default_value = 0.0, 0.05, 1.35, 0.85  # a faint caustic net, not tiles
+    halo = N("ShaderNodeMix"); halo.data_type = "RGBA"; halo.blend_type = "ADD"; halo.inputs[0].default_value = 0.22  # light spills past the edge
+    ln(foc.outputs[2], halo.inputs[6]); ln(soft.outputs["Color"], halo.inputs[7])
+    word = N("ShaderNodeMath"); word.operation = "MULTIPLY"; ln(halo.outputs[2], word.inputs[0]); ln(net.outputs[0], word.inputs[1])
+    st = N("ShaderNodeMath"); st.operation = "MULTIPLY"; ln(word.outputs[0], st.inputs[0])
+    ln(st.outputs[0], nt.nodes["Emission"].inputs["Strength"])
+    ARCH = (o, amt, st, foc)
+
+def arch_to(k):
+    """Focus of the arch for the cursor's position k (-1..1): sharp at ARCH_K, a loose caustic either side."""
+    o, amt, st, foc = ARCH
+    f = max(0.0, 1.0 - abs(k - ARCH_K) / 0.6); f = f * f * (3 - 2 * f)
+    amt.inputs["Scale"].default_value = 0.012 * (1 - f)  # a faint shimmer while out of focus
+    foc.inputs[0].default_value = f  # lens focus: blurred glow -> sharp arch
+    st.inputs[1].default_value = float(os.environ.get("ARCH_E", "520")) * (0.35 + 0.65 * f)
 
 SWEEP = None
 def sweep_to(k):

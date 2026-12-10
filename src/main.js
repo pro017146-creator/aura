@@ -246,6 +246,7 @@ const fin = (() => {
 })();
 
 // ---------- frame loop ----------
+const heroCue = document.querySelector('.hero__cue');
 let introDone = reduced;
 let flaconVisible = false;
 let sceneOn = true;   // false once the flacon section covers the photograph: nothing is drawn, frames are freed
@@ -269,6 +270,7 @@ function tick(t) {
   }
 
   // the clock follows the light: the hero's morning, then the day's hours
+  if (day.mix < 1) heroCue.style.setProperty('--sun', (sun.pos / (HERO_N - 1)).toFixed(3));
   const s = (sun.pos / (HERO_N - 1)) * 2 - 1;
   if (day.mix < 0.5) setClock(7 * 60 + 12 + s * 38, 30 + s * 6);
   else {

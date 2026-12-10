@@ -25,6 +25,7 @@ export function initNotes(dayState) {
     fetch(`${base}notes/${name}.webp`).then((r) => r.blob()).then(createImageBitmap).then((b) => { sprites[name] = b; }).catch(() => {});
   }
 
+  const pages = [...document.querySelectorAll('.chapter .page')];
   const max = W < 760 ? 7 : 13;
   let parts = [], lastY = scrollY, spawnClock = 0;
   const spawn = (set, top) => {
@@ -55,6 +56,14 @@ export function initNotes(dayState) {
     cv.style.opacity = '1';
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, W, H);
+    // they fall only through the photograph: the paper pages are in front of the room, not inside it
+    c.save();
+    c.beginPath(); c.rect(0, 0, W, H);
+    for (const pg of pages) {
+      const r = pg.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < H) c.rect(r.left, r.top, r.width, r.height);
+    }
+    c.clip('evenodd');
     parts = parts.filter((p) => p.y < H + 90 && p.y > -240);
     for (const p of parts) {
       p.y += p.vy * dt - wind * p.depth;
@@ -68,8 +77,12 @@ export function initNotes(dayState) {
       c.translate(x, p.y);
       c.rotate(p.rot + Math.sin(p.sway * 0.7) * 0.4);
       c.globalAlpha = Math.min(1, 0.55 + p.depth * 0.4);
+      // the lens focuses on the flacon: near and far fragments go soft, like the photograph's depth of field
+      const blur = Math.abs(p.depth - 0.85) * 7;
+      c.filter = blur > 0.8 ? `blur(${blur.toFixed(1)}px)` : 'none';
       c.drawImage(img, Math.floor(p.f) * 160, 0, 160, 160, -s / 2, -s / 2, s, s);
       c.restore();
     }
+    c.restore();
   });
 }

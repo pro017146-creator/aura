@@ -135,6 +135,13 @@ html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--ink); opacity: 0.75;
 }
 
+/* a meter of the light: the dot rides with the softbox, so moving the mouse visibly moves something */
+.hero__meter { position: relative; display: block; width: 168px; height: 1px; justify-self: end; margin: -4px 0 6px; background: rgba(239, 232, 222, 0.3); }
+.hero__meter::after {
+  content: ""; position: absolute; top: -3px; left: calc(var(--sun, 0.4) * 100% - 3.5px);
+  width: 7px; height: 7px; border-radius: 50%; background: #f6e3c8; box-shadow: 0 0 12px 3px rgba(255, 214, 160, 0.55);
+}
+html:not(.js) .hero__meter { display: none; }
 html.js .bar, html.js .hero__cue { opacity: 0; animation: aura-show 0s 7s forwards; }
 html:not(.js) .finale__line { opacity: 1; }
 .hero__buy { /* the CTA is a word, a long rule and the price */

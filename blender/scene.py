@@ -460,7 +460,7 @@ def finale(focus):
         cam.dof.focus_distance = (Vector((0, -0.09, 0)) - cam_o.location).length
         L = bpy.data.lights.new("Caustic", "SPOT")
         L.spot_size, L.spot_blend, L.shadow_soft_size, L.energy = math.radians(44), 1.0, 0.0, 6.0
-        L.color = (1.0, 0.62, 0.34)
+        L.color = (1.0, 0.55, 0.26)
         L.use_nodes = True
         o = bpy.data.objects.new("Caustic", L)
         scene.collection.objects.link(o)
@@ -634,7 +634,8 @@ def hero(which):
     sun.energy = 0.0
     if which == "A":  # CINEMATIC: black stone, the flacon as large as the frame allows, backlit so the rose burns
         sweep.hide_render = True
-        stone, sn = principled("Stone", **{"Base Color": srgb("#0E0C0B"), "Roughness": 0.2, "Coat Weight": 0.0})
+        global A_STONE
+        stone, sn = A_STONE = principled("Stone", **{"Base Color": srgb("#0E0C0B"), "Roughness": 0.2, "Coat Weight": 0.0})
         plane("Floor", 4, 4, (0, 0, 0), mat=stone)
         global A_WALL, A_CARD
         back, A_WALL = principled("Backdrop", **{"Base Color": srgb("#2A211B"), "Roughness": 0.9})
@@ -722,6 +723,17 @@ def hero(which):
             aim_cam((-0.015, -0.50, 0.125), (-0.01, -0.06, 0.06), 40, 8.0, (0.0, -0.02, 0.07))
         else:
             aim_cam((0.10, -0.62, 0.17), (0.02, -0.08, 0.05), 45, 8.0, (0.0, -0.04, 0.07))
+    if which == "A" and "--finale" in argv:  # the last light: dusk through the flacon spells AURA on the stone
+        SWEEP.hide_render = True
+        finale(0.0)  # builds the caustic spot and the high camera
+        a_day(1.0)
+        A_STONE[1].inputs["Base Color"].default_value = srgb("#2B1D15")  # warm dusk stone, dark enough to hold the word
+        A_STONE[1].inputs["Roughness"].default_value = 0.35
+        bpy.data.lights["Caustic"].energy = float(os.environ.get("CAUSTIC_E", "11"))
+        for i in range(max(FRAMES, 1)):
+            finale(i / max(FRAMES - 1, 1) if FRAMES else float(os.environ.get("FOCUS", "1")))
+            render_to(OUT.replace("#", f"{i:02d}"))
+        return
     if which == "A" and "--macro" in argv:  # details for the editorial pair, in the studio light
         SWEEP.hide_render = True
         if argv[argv.index("--macro") + 1] == "cap":

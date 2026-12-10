@@ -188,7 +188,7 @@ const turn = (() => {
       seq.setWidth(Math.min(el.width, SRC_W.turn));
       seq.load().then(() => seq.at(0)).then((f) => {
         if (!f) return;
-        document.documentElement.style.setProperty('--turn-bg', sample(f, 0, 0)); // a corner of empty paper
+        document.documentElement.style.setProperty('--turn-bg', sample(f, 0, 0)); // a corner of the dark studio wall
         el.classList.add('is-live');
       });
     },
@@ -255,8 +255,9 @@ function tick(t) {
     if (!reduced && t - sun.lastInput > 4) sun.target = REST + Math.sin(t * 0.12) * 4; // idle: the light breathes over the glass
     sun.pos += (sun.target - sun.pos) * 0.06;
   }
-  // phone: the page covers the lower half in every chapter; desktop: only noon's paper band
-  lift = current === 'mobile' ? day.mix * 0.13 : day.mix * 0.1 * Math.max(0, 1 - Math.abs(day.progress - 0.5) / 0.22);
+  // phone: the page covers the lower half in every chapter; desktop: the day's frames sit below the solid bar,
+  // so the cap is never cut by it (noon's paper band then crops the flacon to a close-up of cap and liquid)
+  lift = current === 'mobile' ? day.mix * 0.13 : -day.mix * 64 / innerHeight;
   const dayPos = reduced ? Math.round(day.progress * 2) : day.progress * (DAY_N - 1);
   const key = `${sun.pos.toFixed(3)}|${dayPos.toFixed(3)}|${day.mix.toFixed(3)}|${lift.toFixed(4)}|${S.hero?.version}|${S.day?.version}`;
   if (sceneOn && key !== lastKey) { // redraw only when something on the photograph changed

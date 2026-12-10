@@ -636,13 +636,14 @@ def hero(which):
         sweep.hide_render = True
         stone, sn = principled("Stone", **{"Base Color": srgb("#0E0C0B"), "Roughness": 0.2, "Coat Weight": 0.0})
         plane("Floor", 4, 4, (0, 0, 0), mat=stone)
-        back, _ = principled("Backdrop", **{"Base Color": srgb("#2A211B"), "Roughness": 0.9})
+        global A_WALL, A_CARD
+        back, A_WALL = principled("Backdrop", **{"Base Color": srgb("#2A211B"), "Roughness": 0.9})
         plane("Wall", 4, 4, (0, 0.9, 0), (math.radians(90), 0, 0), back)
         bg.inputs["Color"].default_value = srgb("#140F0C"); bg.inputs["Strength"].default_value = 0.02
         # a warm pool of light on the wall right behind the glass: the liquid is lit from behind
         area("Wash", 1.2, 0.05, 6.0, (0.04, 0.75, 0.002), (0.04, 0.9, 0.35), (1.0, 0.58, 0.38))
         # a lit card hidden right behind the liquid, as in a pack shot: the rose glows through, the card is never seen
-        card_m, cn = principled("Card", **{"Base Color": (0, 0, 0, 1), "Emission Color": (1.0, 0.74, 0.60, 1), "Emission Strength": 2.2})
+        card_m, cn = A_CARD = principled("Card", **{"Base Color": (0, 0, 0, 1), "Emission Color": (1.0, 0.74, 0.60, 1), "Emission Strength": 2.2})
         card = plane("Card", 0.05, 0.055, (0.006, 0.05, 0.052), (math.radians(90), 0, math.radians(-18)), card_m)
         card.parent = None
         # brighter at the centre, falling off to the walls: the liquid reads as depth, not as a pink sticker
@@ -721,6 +722,27 @@ def hero(which):
             aim_cam((-0.015, -0.50, 0.125), (-0.01, -0.06, 0.06), 40, 8.0, (0.0, -0.02, 0.07))
         else:
             aim_cam((0.10, -0.62, 0.17), (0.02, -0.08, 0.05), 45, 8.0, (0.0, -0.04, 0.07))
+    if which == "A" and "--macro" in argv:  # details for the editorial pair, in the studio light
+        SWEEP.hide_render = True
+        if argv[argv.index("--macro") + 1] == "cap":
+            aim_cam((0.07, -0.19, 0.19), (0.0, 0.0, 0.133), 100, 2.8, (0.0, -0.012, 0.135))
+            scene.view_settings.exposure -= 0.4  # polished brass clips before the glass does
+        else:
+            aim_cam((-0.05, -0.20, 0.03), (0.0, -0.02, 0.012), 100, 2.8, (0.0, -0.023, 0.010))
+        render_to(OUT)
+        return
+    if which == "A" and "--turn" in argv:  # the object chapter: the same studio, centred, the flacon turns once
+        SWEEP.hide_render = True
+        aim_cam((0.0, -0.52, 0.08), (0.0, 0.0, 0.082), 100, 11, (0.0, -0.02, 0.08))
+        for i in range(FRAMES):
+            root.rotation_euler.z = math.radians(-18) + i / FRAMES * math.tau
+            render_to(OUT.replace("#", f"{i:02d}"))
+        return
+    if which == "A" and "--day" in argv:  # the chapters: the same shot while one day passes over it
+        for i in range(max(FRAMES, 1)):
+            a_day(i / max(FRAMES - 1, 1) if FRAMES else float(os.environ.get("DAY_T", "0")))
+            render_to(OUT.replace("#", f"{i:02d}"))
+        return
     if which == "A" and FRAMES:  # the site maps the cursor (and the intro) onto these
         for i in range(FRAMES):
             sweep_to(-1 + 2 * i / (FRAMES - 1))
@@ -729,6 +751,32 @@ def hero(which):
     if which == "A":
         sweep_to(float(os.environ.get("SWEEP_K", "0.2")))
     render_to(OUT)
+
+# One day on the stone: (t, wall colour, liquid glow, exposure). Sun and blinds come from set_day().
+# Sun (elevation, azimuth): in front of the flacon so the blinds fall on the glass and the wall behind it.
+A_DAY = [(0.0, "#6F716F", 1.3, -0.1, 18, 60), (0.5, "#A08A72", 1.9, -0.25, 34, 88), (1.0, "#5A3825", 3.4, 0.1, 10, 116)]
+def a_day(t):
+    for o in win.children:
+        o.hide_render = False
+    SWEEP.hide_render = True
+    bpy.data.objects["Wall"].location.y = 0.26  # the wall comes close enough to catch the blinds
+    set_day(t)
+    a, b = (A_DAY[0], A_DAY[1]) if t <= 0.5 else (A_DAY[1], A_DAY[2])
+    k = (t - a[0]) / (b[0] - a[0]); k = k * k * (3 - 2 * k)
+    el, az = math.radians(a[4] + (b[4] - a[4]) * k), math.radians(a[5] + (b[5] - a[5]) * k)
+    d = Vector((-math.cos(el) * math.cos(az), -math.cos(el) * math.sin(az), math.sin(el))).normalized()
+    place_sun(d)
+    win.location = Vector((0.03, 0.26, 0.11)) + d * 0.8  # aimed at the wall right behind the flacon: the patch frames it
+    win.scale = (0.62, 0.62, 1.0)  # a small window: a patch of striped light in a dark room, not a lit wall
+    for n in ("Wash", "Top"):  # studio fill off: the window is the only light on the wall
+        bpy.data.objects[n].hide_render = True
+    bg.inputs["Strength"].default_value *= 0.07  # chiaroscuro: the room is dark, only the window's light is bright
+    sun.energy *= 1.0 + 0.6 * max(0.0, t - 0.5) * 2
+    A_WALL.inputs["Base Color"].default_value = lerp(srgb(a[1]), srgb(b[1]), k)
+    for n in A_CARD[0].node_tree.nodes:  # the falloff multiplier is the card's brightness
+        if n.type == "MATH" and n.operation == "MULTIPLY":
+            n.inputs[1].default_value = a[2] + (b[2] - a[2]) * k
+    scene.view_settings.exposure = a[3] + (b[3] - a[3]) * k
 
 SWEEP = None
 def sweep_to(k):

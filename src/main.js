@@ -113,7 +113,7 @@ function onTilt(e) {
   sun.lastInput = performance.now() / 1000;
 }
 if ('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) {
-  document.querySelector('[data-cue]').textContent = 'Tilt';
+  document.querySelector('[data-cue]').textContent = 'Tilt the light';
   document.querySelector('[data-press]').textContent = 'Tap the glass';
   document.querySelector('[data-scroll]').textContent = 'Scroll';
   const ask = DeviceOrientationEvent.requestPermission;
@@ -239,7 +239,7 @@ const fin = (() => {
       const key = `${p.toFixed(4)}|${seq.version}`;
       if (key === lastKey) return;
       lastKey = key;
-      drawSeq(c, seq, p * (FIN_N - 1), 1, cover);
+      drawSeq(c, seq, (0.3 + 0.7 * p) * (FIN_N - 1), 1, cover); // skip the noisiest frames: the letters are already gathering
     },
     release() { seq?.release(); lastKey = ''; },
   };
@@ -257,7 +257,7 @@ function tick(t) {
     sun.pos += (sun.target - sun.pos) * 0.06;
   }
   // phone: the page covers the lower half in every chapter; desktop: the day's frames sit below the solid bar,
-  // so the cap is never cut by it (noon's paper band then crops the flacon to a close-up of cap and liquid)
+  // so the cap is never cut by it
   lift = current === 'mobile' ? day.mix * 0.13 : -day.mix * 64 / innerHeight;
   const dayPos = reduced ? Math.round(day.progress * 2) : day.progress * (DAY_N - 1);
   const key = `${sun.pos.toFixed(3)}|${dayPos.toFixed(3)}|${day.mix.toFixed(3)}|${lift.toFixed(4)}|${S.hero?.version}|${S.day?.version}`;

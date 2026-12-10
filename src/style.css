@@ -165,7 +165,10 @@ html:not(.js) .finale__line { opacity: 1; }
   .hero__foot { left: 0; right: 0; bottom: 0; padding: 16vh var(--pad) 5vh; flex-direction: column; align-items: flex-start; gap: 12px;
     background: linear-gradient(to bottom, rgba(18, 12, 9, 0), rgba(18, 12, 9, 0.82) 55%); }
   .hero__line { white-space: normal; }
-  .hero__cue { display: none; }
+  /* the phone keeps one cue, above the line: tilt, and the dot moves with the light */
+  .hero__cue { top: auto; bottom: calc(5vh + 104px); left: var(--pad); right: auto; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 10px; }
+  .hero__cue [data-press], .hero__cue [data-scroll] { display: none; }
+  .hero__meter { width: 72px; margin: 0; }
 }
 
 /* ---------------- chapters: a paper page slides over the photograph while the light changes ---------------- */
@@ -344,19 +347,18 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 /* editorial body: the story is set in the serif, mono is kept for labels and data */
 .page__text { font: 300 clamp(19px, 1.45vw, 23px)/1.4 var(--serif); max-width: 30ch; }
 
-/* noon: the page turns into a low band of paper; the photograph rises and the flacon stands on its edge */
+/* noon: the page turns into a low sheet laid on the floor to the left; the whole flacon stands free beside it */
 @media (min-width: 761px) {
   .chapter--open .page {
-    top: 70svh; height: 30svh; width: 100%; border: 0; border-top: 1px solid var(--hair);
-    display: grid; grid-template-columns: 5fr 4fr 4fr; grid-template-rows: auto 1fr; column-gap: 4vw;
-    padding: 22px var(--pad) 4svh;
+    top: 52svh; height: 48svh; width: 55vw; border: 0; border-top: 1px solid var(--hair); border-right: 1px solid var(--hair);
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; column-gap: 3vw;
+    padding: 22px var(--pad) 5svh;
   }
-  .chapter--open .page__meta { grid-column: 1 / -1; border: 0; padding-bottom: 0; margin-bottom: 2svh; }
-  .chapter--open .page__title { grid-column: 1; margin: 0; align-self: start; font-size: clamp(44px, 4.6vw, 76px); }
+  .chapter--open .page__meta { grid-column: 1 / -1; border: 0; padding-bottom: 0; margin-bottom: 3svh; }
+  .chapter--open .page__title { grid-column: 1; margin: 0 0 3svh; align-self: start; font-size: clamp(40px, 4vw, 68px); }
   .chapter--open .page__text { grid-column: 2; margin: 0; align-self: start; }
   .chapter--open .notes__head { display: none; }
-  .chapter--open .notes { grid-column: 3; align-self: start; }
-  .chapter--open .notes div:first-child { border-top: 0; padding-top: 0; }
+  .chapter--open .notes { grid-column: 1 / -1; align-self: start; }
 }
 
 .notes-fall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }

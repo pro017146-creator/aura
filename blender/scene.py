@@ -48,7 +48,7 @@ frost, _ = principled("Frosted", **{"Base Color": (1, 1, 1, 1), "Transmission We
 liquid, _ = principled("Liquid", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.36})
 add_absorption(liquid, (0.98, 0.5, 0.34, 1), 26.0)  # rose-amber
 
-tube, _ = principled("Tube", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.40})
+tube, _ = principled("Tube", **{"Base Color": (1, 1, 1, 1), "Transmission Weight": 1.0, "Roughness": 0.0, "IOR": 1.37})  # ~ the liquid: the block's lens no longer draws it as a seam
 
 metal, mn = principled("BrushedMetal", **{"Base Color": srgb("#D8C3A0"), "Metallic": 1.0, "Roughness": 0.16, "Anisotropic": 0.7})
 # fine lathe marks
@@ -200,7 +200,7 @@ boolean(liq, lid, "DIFFERENCE")
 smooth_by_angle(liq)
 give(liq, liquid)
 
-dip = cylinder("DipTube", 0.0007, H - BASE - 0.006, BASE + 0.002, verts=24)
+dip = cylinder("DipTube", 0.00045, H - BASE - 0.006, BASE + 0.002, verts=24)
 give(dip, tube)
 
 collar = cylinder("Collar", 0.0118, 0.0085, H + 0.004, bevel=0.0009)
@@ -246,6 +246,7 @@ for t in (et1, et2):
     t.location.y = -D / 2 + 0.00006
 
 flacon = [body, liq, dip, collar, actuator, cap, et1, et2]
+if os.environ.get("NO_TUBE"): dip.hide_render = True  # test switch
 for o in (body, liq):
     o.cycles.is_caustics_caster = True
 root = bpy.data.objects.new("Flacon", None)
@@ -633,8 +634,14 @@ def softbox(name, w, h, loc, aim, strength, color=(1.0, 0.95, 0.9)):
     cv = prof.mapping.curves[0]; cv.points[0].location = (0, 0); cv.points[1].location = (1, 0)
     cv.points.new(0.5, 1.0); cv.points.new(0.25, 0.35); cv.points.new(0.75, 0.35); prof.mapping.update()
     st.links.new(sx.outputs[0], prof.inputs["Value"])
+    profy = st.nodes.new("ShaderNodeFloatCurve")  # and along the length: the reflection fades at its ends, no square corners
+    cy = profy.mapping.curves[0]; cy.points[0].location = (0, 0); cy.points[1].location = (1, 0)
+    cy.points.new(0.5, 1.0); cy.points.new(0.15, 0.6); cy.points.new(0.85, 0.6); profy.mapping.update()
+    st.links.new(sx.outputs[1], profy.inputs["Value"])
+    both = st.nodes.new("ShaderNodeMath"); both.operation = "MULTIPLY"
+    st.links.new(prof.outputs[0], both.inputs[0]); st.links.new(profy.outputs[0], both.inputs[1])
     mul = st.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = strength
-    st.links.new(prof.outputs[0], mul.inputs[0]); st.links.new(mul.outputs[0], sbn.inputs["Emission Strength"])
+    st.links.new(both.outputs[0], mul.inputs[0]); st.links.new(mul.outputs[0], sbn.inputs["Emission Strength"])
     o = plane(name, w, h, loc, mat=sbm)
     o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("Z", "Y").to_euler()  # the plane's front faces the glass
     o.visible_camera = False; o.visible_shadow = False
@@ -707,7 +714,7 @@ def hero(which):
                   area("RimR", 0.08, 0.5, 11.0, (0.26, 0.12, 0.14), (0, 0, 0.08))):
             o.light_linking.receiver_collection = lit  # rims draw the glass edges, never the floor
         area("Top", 0.35, 0.16, 7.0, (0.0, 0.08, 0.40), (0, 0, 0.13))
-        area("CapL", 0.12, 0.12, 2.5, (-0.16, -0.12, 0.16), (0, 0, 0.135))
+        area("CapL", 0.12, 0.12, 1.7, (-0.16, -0.12, 0.16), (0, 0, 0.135))  # brass, not chrome white
         for o in strips:
             o.hide_render = True
         # the cursor's light: one tall soft strip that only the glass and the cap see, sliding left to right
@@ -944,9 +951,10 @@ def arch_light():
     O["Wall"].location.y = wy
     L = bpy.data.lights.new("ArchSpot", "SPOT")
     L.spot_size, L.spot_blend, L.shadow_soft_size, L.energy = math.radians(60), 0.0, 0.0, 1.0  # the mask, not the cone, shapes the light
-    L.color = (1.0, 0.56, 0.46); L.use_nodes = True; L.use_shadow = False
+    L.color = (1.0, 0.9, 0.82); L.use_nodes = True; L.use_shadow = False
     o = bpy.data.objects.new("ArchSpot", L); scene.collection.objects.link(o)
-    px, pz = ("0.075", "0.025") if PORTRAIT else ("-0.07", "0.03")  # phone: the arch stands behind the flacon, a niche of light
+    # desktop: the light portrait stands beside the flacon, behind the wordmark; phone: behind the flacon, a niche
+    px, pz = ("-0.04", "0.08") if PORTRAIT else ("-0.105", "0.08")
     tgt = Vector((float(os.environ.get("ARCH_X", px)), O["Wall"].location.y, float(os.environ.get("ARCH_Z", pz))))
     o.location = Vector((0.16, -0.9, 0.2))
     o.rotation_euler = (tgt - o.location).to_track_quat("-Z", "Y").to_euler()
@@ -964,30 +972,30 @@ def arch_light():
     amt = N("ShaderNodeVectorMath"); amt.operation = "SCALE"; ln(cen.outputs[0], amt.inputs[0])
     add = N("ShaderNodeVectorMath"); add.operation = "ADD"; ln(comb.outputs[0], add.inputs[0]); ln(amt.outputs[0], add.inputs[1])
     mp = N("ShaderNodeMapping"); ln(add.outputs[0], mp.inputs["Vector"])
-    sx = float(os.environ.get("ARCH_S", "6" if PORTRAIT else "10")); mp.inputs["Scale"].default_value = (sx, -sx * 0.72, 1)  # flipped so the arch stands; no offset: ARCH_X/Z were tuned by eye for this mapping
-    img = N("ShaderNodeTexImage"); img.image = bpy.data.images.load(os.path.join(ROOT, "gobo_arch.png")); img.extension = "CLIP"
+    sx = float(os.environ.get("ARCH_S", "6")); mp.inputs["Scale"].default_value = (sx, -sx * 0.72, 1); mp.inputs["Location"].default_value = (0.5, 0.5, 0)  # flipped so it stands; centred on the aim point
+    style = os.environ.get("ARCH_STYLE", "5")  # the light pattern: scripts/gobo.py
+    img = N("ShaderNodeTexImage"); img.image = bpy.data.images.load(os.path.join(ROOT, f"gobo_arch_{style}.png")); img.extension = "CLIP"
     ln(mp.outputs[0], img.inputs["Vector"])
-    soft = N("ShaderNodeTexImage"); soft.image = bpy.data.images.load(os.path.join(ROOT, "gobo_arch_soft.png")); soft.extension = "CLIP"
+    soft = N("ShaderNodeTexImage"); soft.image = bpy.data.images.load(os.path.join(ROOT, f"gobo_arch_{style}_soft.png")); soft.extension = "CLIP"
     ln(mp.outputs[0], soft.inputs["Vector"])
     foc = N("ShaderNodeMix"); foc.data_type = "RGBA"; ln(soft.outputs["Color"], foc.inputs[6]); ln(img.outputs["Color"], foc.inputs[7])
-    vor = N("ShaderNodeTexVoronoi"); vor.feature = "DISTANCE_TO_EDGE"; vor.inputs["Scale"].default_value = 120.0
-    ln(add.outputs[0], vor.inputs["Vector"])
-    net = N("ShaderNodeMapRange"); ln(vor.outputs["Distance"], net.inputs[0])
-    net.inputs[1].default_value, net.inputs[2].default_value, net.inputs[3].default_value, net.inputs[4].default_value = 0.0, 0.05, 1.35, 0.85  # a faint caustic net, not tiles
     halo = N("ShaderNodeMix"); halo.data_type = "RGBA"; halo.blend_type = "ADD"; halo.inputs[0].default_value = 0.22  # light spills past the edge
     ln(foc.outputs[2], halo.inputs[6]); ln(soft.outputs["Color"], halo.inputs[7])
-    word = N("ShaderNodeMath"); word.operation = "MULTIPLY"; ln(halo.outputs[2], word.inputs[0]); ln(net.outputs[0], word.inputs[1])
-    st = N("ShaderNodeMath"); st.operation = "MULTIPLY"; ln(word.outputs[0], st.inputs[0])
+    ln(halo.outputs[2], nt.nodes["Emission"].inputs["Color"])  # the pattern carries its own colour (prismatic fringes)
+    st = N("ShaderNodeMath"); st.operation = "MULTIPLY"; st.inputs[0].default_value = 1.0
     ln(st.outputs[0], nt.nodes["Emission"].inputs["Strength"])
-    ARCH = (o, amt, st, foc)
+    ARCH = (o, amt, st, foc, tgt.copy())
 
 def arch_to(k):
     """Focus of the arch for the cursor's position k (-1..1): sharp at ARCH_K, a loose caustic either side."""
-    o, amt, st, foc = ARCH
+    o, amt, st, foc, tgt = ARCH
+    # moving the sun moves its picture: the light portrait travels along the wall and lands, in focus, at its place
+    aim = tgt + Vector(((k - ARCH_K) * float(os.environ.get("ARCH_TRAVEL", "0.11")), 0, -abs(k - ARCH_K) * 0.02))
+    o.rotation_euler = (aim - o.location).to_track_quat("-Z", "Y").to_euler()
     f = max(0.0, 1.0 - abs(k - ARCH_K) / 0.6); f = f * f * (3 - 2 * f)
     amt.inputs["Scale"].default_value = 0.012 * (1 - f)  # a faint shimmer while out of focus
     foc.inputs[0].default_value = f  # lens focus: blurred glow -> sharp arch
-    st.inputs[1].default_value = float(os.environ.get("ARCH_E", "520")) * (0.35 + 0.65 * f)
+    st.inputs[1].default_value = float(os.environ.get("ARCH_E", "480")) * (0.35 + 0.65 * f)
 
 SWEEP = None
 def sweep_to(k):

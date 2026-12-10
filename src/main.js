@@ -135,41 +135,54 @@ const sample = (img, x, y) => { // the exact paper tone of a render, so a sectio
 // ---------- state ----------
 // the light rests where the arch on the wall is in focus (frame 17); the cursor's x moves it in and out of focus
 const REST = 17;
-const sun = { pos: REST, target: REST, lastInput: -10 };
+const sun = { pos: REST, target: REST };
 const bladeAt = (x) => Math.max(0, Math.min(HERO_N - 1, x * (HERO_N - 1)));
 const day = { progress: 0, mix: 0 };
 const toPos = (s) => ((Math.max(-1, Math.min(1, s)) + 1) / 2) * (HERO_N - 1);
 
+// One owner of the light at a time. A deliberate control (slider, keyboard, a finger on the hero) outranks tilt,
+// tilt outranks a passing cursor, and when the owner has been quiet for its hold time the light breathes on its own.
+const RANK = { hand: 3, tilt: 2, pointer: 1 };
+const HOLD = { hand: 6, tilt: 1.5, pointer: 4 }; // seconds of quiet before a lower source may take over
+const owner = { src: null, t: -99 };
+function steer(src, pos) {
+  const now = performance.now() / 1000;
+  const free = !owner.src || now - owner.t > HOLD[owner.src];
+  if (!free && RANK[src] < RANK[owner.src]) return;
+  owner.src = src; owner.t = now;
+  sun.target = Math.max(0, Math.min(HERO_N - 1, pos));
+}
+const idle = () => !owner.src || performance.now() / 1000 - owner.t > HOLD[owner.src]; // own clock: gsap's tick time is a different scale
+
 addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'touch') return;
-  sun.target = bladeAt(e.clientX / innerWidth);
-  sun.lastInput = performance.now() / 1000;
+  if (e.pointerType === 'touch' || e.target === meter) return; // the slider steers by itself
+  steer('pointer', bladeAt(e.clientX / innerWidth));
 });
 function onTilt(e) {
-  if (e.gamma == null) return;
-  sun.target = toPos(e.gamma / 25);
-  sun.lastInput = performance.now() / 1000;
+  if (e.gamma != null) steer('tilt', toPos(e.gamma / 25));
 }
-// Tilt is never asked for by surprise: a button turns it on. Without it (or if refused) a finger or the slider moves the light.
+// Tilt is never asked for by surprise: a button turns it on, and the same button turns it off again.
 const tiltBtn = document.querySelector('[data-tilt]');
 if ('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) {
   tiltBtn.hidden = false;
+  let on = false;
   tiltBtn.addEventListener('click', async () => {
+    if (on) {
+      removeEventListener('deviceorientation', onTilt);
+      on = false; tiltBtn.setAttribute('aria-pressed', 'false'); tiltBtn.textContent = 'Use tilt';
+      return;
+    }
     const ask = DeviceOrientationEvent.requestPermission;
-    let ok = true;
-    if (typeof ask === 'function') ok = await ask().then((r) => r === 'granted').catch(() => false);
-    if (ok) addEventListener('deviceorientation', onTilt);
-    tiltBtn.textContent = ok ? 'Tilt is on' : 'Tilt refused — drag instead';
-    tiltBtn.disabled = true;
+    const ok = typeof ask === 'function' ? await ask().then((r) => r === 'granted').catch(() => false) : true;
+    if (!ok) { tiltBtn.textContent = 'Tilt refused — drag'; return; }
+    addEventListener('deviceorientation', onTilt);
+    on = true; tiltBtn.setAttribute('aria-pressed', 'true'); tiltBtn.textContent = 'Tilt on · stop';
   });
 }
 
 // the meter under the cue is a real slider: arrows, Home/End and dragging move the light
 const meter = document.querySelector('[data-meter]');
-const setLight = (pos) => {
-  sun.target = Math.max(0, Math.min(HERO_N - 1, pos));
-  sun.lastInput = performance.now() / 1000 + 6; // keyboard and slider input holds longer than a passing cursor
-};
+const setLight = (pos) => steer('hand', pos);
 meter.addEventListener('keydown', (e) => {
   const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
   if (step) { e.preventDefault(); setLight(Math.round(sun.target) + step); }
@@ -180,11 +193,10 @@ const meterAt = (e) => { const r = meter.getBoundingClientRect(); setLight(((e.c
 meter.addEventListener('pointerdown', (e) => { meter.setPointerCapture(e.pointerId); meterAt(e); });
 meter.addEventListener('pointermove', (e) => { if (meter.hasPointerCapture(e.pointerId)) meterAt(e); });
 
-// touch: a finger on the first screen moves the light too, for phones without motion sensors or when they are refused
+// touch: a finger on the first screen moves the light, for phones without motion sensors or when tilt is off
 if (matchMedia('(pointer: coarse)').matches) {
   document.querySelector('.hero').addEventListener('touchmove', (e) => {
-    sun.target = bladeAt(e.touches[0].clientX / innerWidth);
-    sun.lastInput = performance.now() / 1000;
+    if (e.target !== meter) steer('hand', bladeAt(e.touches[0].clientX / innerWidth));
   }, { passive: true });
 }
 
@@ -216,6 +228,12 @@ const turn = (() => {
   // no longer moves it (no jump), until the section is left. The hint says who is turning it.
   const state = { scroll: 0, drag: 0, vel: 0, dragging: false, lastX: 0, hand: false, held: 0 };
   const hint = document.querySelector('[data-hint]');
+  const take = () => { if (!state.hand) { state.hand = true; state.held = state.scroll; hint.textContent = 'In your hand — scroll on to let go'; } };
+  // buttons (and arrow keys on them) turn it an eighth at a time: no dragging needed
+  document.querySelectorAll('[data-turn-by]').forEach((btn) => btn.addEventListener('click', () => {
+    take(); state.vel = 0;
+    gsap.to(state, { drag: Math.round(state.drag) + Number(btn.dataset.turnBy) * (TURN_N / 8), duration: reduced ? 0 : 0.9, ease: 'power2.inOut', overwrite: true });
+  }));
   let seq = null, lastKey = '';
   const square = (cc, img, alpha) => {
     cc.globalAlpha = alpha;
@@ -223,7 +241,7 @@ const turn = (() => {
   };
   el.addEventListener('pointerdown', (e) => {
     state.dragging = true; state.lastX = e.clientX; el.setPointerCapture(e.pointerId);
-    if (!state.hand) { state.hand = true; state.held = state.scroll; hint.textContent = 'In your hand — scroll on to let go'; }
+    take();
   });
   el.addEventListener('pointermove', (e) => {
     if (!state.dragging) return;
@@ -325,7 +343,7 @@ let sceneOn = true;   // false once the flacon section covers the photograph: no
 let lastKey = '', lastLine = '';
 function tick(t) {
   if (introDone && day.mix < 1 && S.hero) {
-    if (!reduced && t - sun.lastInput > 4) sun.target = REST + Math.sin(t * 0.12) * 2.5; // idle: the arch breathes in and out of focus
+    if (!reduced && idle()) sun.target = REST + Math.sin(t * 0.12) * 2.5; // idle: the arch breathes in and out of focus
     sun.pos += (sun.target - sun.pos) * 0.06;
   }
   // phone: the page covers the lower half in every chapter; desktop: the day's frames sit below the solid bar,
@@ -489,7 +507,7 @@ if (!reduced) {
   engaged.then(() => initNotes(() => ({ active: dayActive, progress: day.progress })));
 }
 
-const ui = '.bar, .hero__cue'; // the hero note is shown at once: it is the first thing to read
+const ui = '.hero__cue'; // the bar is never hidden: navigation does not wait for the intro
 const opening = shutters.open(reduced);
 gsap.set(canvas, { opacity: 1 });
 if (reduced || !heroOk) {

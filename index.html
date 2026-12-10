@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="aura-build" content="%AURA_BUILD%" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#EFE8DE" />
     <title>AURA — Eau de Parfum No. 01</title>
@@ -63,6 +64,7 @@
 
         <section class="chapter chapter--open" id="noon" aria-labelledby="ch2">
           <div class="page">
+            <div class="page__card">
             <p class="page__meta"><span>02 / 03</span><span>Noon · 12:40</span></p>
             <h2 class="page__title" id="ch2">Warm skin,<br /><em>short shadows</em></h2>
             <p class="page__text">By noon the light stands almost straight above the glass. The room warms; rose and iris open slowly, soft and powdery, close to the skin.</p>
@@ -72,10 +74,11 @@
               <div><dt>Orris butter</dt><dd>Tuscany</dd></div>
               <div><dt>Fig leaf</dt><dd>Provence</dd></div>
             </dl>
+            </div>
           </div>
         </section>
 
-        <section class="chapter" id="dusk" aria-labelledby="ch3">
+        <section class="chapter chapter--dark" id="dusk" aria-labelledby="ch3">
           <div class="page">
             <p class="page__meta"><span>03 / 03</span><span>Dusk · 19:05</span></p>
             <h2 class="page__title" id="ch3">Amber dust,<br /><em>the glass glows</em></h2>
@@ -104,7 +107,7 @@
               <li><span>03</span>Cap turned from solid brass, fluted like a column</li>
               <li><span>04</span>Name etched into the base, never printed</li>
             </ol>
-            <p class="flacon__hint" data-hint>Scroll turns it · drag to take it</p>
+            <div class="flacon__turn"><p class="flacon__hint" data-hint>Scroll turns it · drag to take it</p><button type="button" data-turn-by="-1" aria-label="Turn the flacon left">←</button><button type="button" data-turn-by="1" aria-label="Turn the flacon right">→</button></div>
           </div>
         </div>
       </section>

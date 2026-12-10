@@ -25,7 +25,7 @@ export function initNotes(dayState) {
     fetch(`${base}notes/${name}.webp`).then((r) => r.blob()).then(createImageBitmap).then((b) => { sprites[name] = b; }).catch(() => {});
   }
 
-  const pages = [...document.querySelectorAll('.chapter .page')];
+  const pages = [...document.querySelectorAll('.chapter:not(.chapter--open) .page, .page__card')]; // paper and the dusk type stop them
   const max = W < 760 ? 7 : 13;
   let parts = [], lastY = scrollY, spawnClock = 0;
   const spawn = (set, top) => {

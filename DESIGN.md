@@ -7,7 +7,7 @@
 - **Wordmark ΛURΛ.** Bodoni Moda outlines with the crossbars of both A removed, so the letters read as beams of light. The spacing is set optically: AU 0.07, UR 0.13, RA 0.025 em. Source: `scripts/wordmark.py`. It is always the SVG, never live text. Uses: hero, bar, acquire.
 - **Symbol: the arch.** It is the arched window inside the flacon. The SVG is `M1 14V5a4 4 0 0 1 8 0v9`, stroke only.
 - **The arch as light.** It appears in exactly these places:
-  - hero: the arch of light on the wall, the signature;
+  - hero: the flacon's light portrait on the wall (a faint glass block and a rose arch, drawn in `scripts/gobo.py`), the signature;
   - the arch that opens the object chapter;
   - the macro of the cap, framed as an arch;
   - the foil on the box;
@@ -51,11 +51,11 @@ Photographs carry the colour. The UI stays paper and graphite. There are no grad
 
 | Screen | Composition | Light |
 |---|---|---|
-| Hero | monumental flacon right, wordmark bottom left, the arch of light on the wall between them | cursor brings the arch into focus |
+| Hero | monumental flacon right, wordmark bottom left; the light portrait stands behind the wordmark beside the flacon | the cursor moves the sun: the portrait travels along the wall and lands in focus |
 | Morning | wide shot, the flacon small in a pale room, paper page left | cold, diffuse |
-| Noon | macro through the glass, the page laid low like a sheet | pink, refracted |
-| Dusk | low camera on dark stone, long shadows | amber backlight |
-| The Object | museum plinth: centred, dark studio, specs as a label | studio |
+| Noon | macro through the glass; only a small museum label in the corner | pink, refracted |
+| Dusk | low camera on dark stone; the text stands in the shadow in paper colour, no panel | amber backlight |
+| The Object | museum plinth: centred, dark studio, specs as a label; ← → buttons turn it | studio |
 | Details | two macros off-grid, one framed as an arch | studio |
 | Finale | from inside the glass, the camera pulls back while the caustic gathers into AURA | dusk spot |
 | Acquire | still life with the box, one column of facts, price, one button | quiet |
@@ -87,3 +87,7 @@ Photographs carry the colour. The UI stays paper and graphite. There are no grad
   - tilt, only after the visitor presses "Use tilt", never asked for by surprise.
 - **Object:** scroll turns it until the visitor drags. From then on the hand owns it and the hint says so. Scrolling on gives it back without a jump.
 - **Spray:** click or tap on the flacon in the hero.
+
+## Light input
+
+One owner at a time: the slider, keys or a finger on the hero (held 6 s) outrank tilt (1.5 s), which outranks the cursor (4 s). When the owner is quiet the light breathes on its own. Tilt is switched on and off by its button only.

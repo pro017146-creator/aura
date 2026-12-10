@@ -1,13 +1,15 @@
-// Screenshots of the static hero comps (research/hero/comps.html) at 1440x900 and 390x844.
-import { chromium } from "playwright";
-import { pathToFileURL } from "node:url";
-import { resolve } from "node:path";
-const page_ = pathToFileURL(resolve("research/hero/comps.html")).href;
+// Judge hero compositions with the real interface: every hero frame request is answered with one test render.
+// node scripts/comps.mjs <name=png>... -> research/hero/ui-<name>.jpg (1440x900)
+import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
 const b = await chromium.launch();
-for (const c of process.argv.slice(2).length ? process.argv.slice(2) : ["A", "B", "C"])
-  for (const [m, w, h, s] of [["desk", 1440, 900, 1], ["mob", 390, 844, 2]]) {
-    const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: s });
-    await p.goto(`${page_}?c=${c}`); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
-    await p.screenshot({ path: `research/hero/comp-${c}-${m}.png` }); await p.close();
-  }
+for (const arg of process.argv.slice(2)) {
+  const [name, file] = arg.split('=');
+  const body = readFileSync(file);
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  await p.route('**/hero/desktop/sun_*.webp', (r) => r.fulfill({ body, contentType: 'image/png' }));
+  await p.goto('http://localhost:4173/'); await p.mouse.move(1000, 450); await p.waitForTimeout(6000);
+  await p.screenshot({ path: `research/hero/ui-${name}.jpg`, quality: 85 });
+  await p.close();
+}
 await b.close();

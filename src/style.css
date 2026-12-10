@@ -150,7 +150,7 @@ html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
   width: 7px; height: 7px; border-radius: 50%; background: #f6e3c8; box-shadow: 0 0 12px 3px rgba(255, 214, 160, 0.55);
 }
 html:not(.js) .hero__meter { display: none; }
-html.js .bar, html.js .hero__cue { opacity: 0; animation: aura-show 0s 7s forwards; }
+html.js .hero__cue { opacity: 0; animation: aura-show 0s 4s forwards; } /* only the cue waits; the bar is there at once */
 html:not(.js) .finale__line { opacity: 1; }
 .hero__buy { /* the CTA is a word, a long rule and the price */
   display: inline-flex; align-items: baseline; gap: 18px; white-space: nowrap;
@@ -167,20 +167,22 @@ html:not(.js) .finale__line { opacity: 1; }
   .bar { grid-template-columns: auto 1fr; padding: 18px var(--pad); }
   .bar nav { justify-self: end; gap: 18px; font-size: 10px; align-items: baseline; }
   .clock { display: none; }
-  .hero__title { left: 50%; bottom: auto; top: 8.5vh; transform: translateX(-50%); font-size: 26vw; }
-  .hero__kicker { left: 50%; bottom: auto; top: calc(8.5vh + 20.5vw + 14px); transform: translateX(-50%); white-space: nowrap; gap: 20px; font-size: 10.5px; }
+  .hero__title { left: 50%; bottom: auto; top: max(68px, 8.5svh); transform: translateX(-50%); font-size: 26vw; } /* never under the bar */
+  .hero__kicker { left: 50%; bottom: auto; top: calc(max(68px, 8.5svh) + 20.5vw + 14px); transform: translateX(-50%); white-space: nowrap; gap: 20px; font-size: 11px; }
   /* on the phone the line sits on the flacon's bright reflection: a low scrim of the stone keeps it readable */
   .hero__foot { left: 0; right: 0; bottom: 0; padding: 16vh var(--pad) 5vh; flex-direction: column; align-items: flex-start; gap: 12px;
     background: linear-gradient(to bottom, rgba(18, 12, 9, 0), rgba(18, 12, 9, 0.82) 55%); }
   .hero__line { white-space: normal; }
   /* the phone keeps one cue, above the line: tilt, and the dot moves with the light */
-  .hero__cue { top: auto; bottom: calc(5vh + 104px); left: var(--pad); right: auto; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 12px; }
+  .hero__cue { top: auto; bottom: calc(5vh + 104px); left: var(--pad); right: var(--pad); z-index: 1; display: flex; align-items: center; gap: 12px; font-size: 12px; white-space: nowrap; }
+  .hero__cue .hero__tilt { margin-left: auto; }
   .hero__meter { width: 72px; margin: 0; }
 }
 
 /* ---------------- chapters: a paper page slides over the photograph while the light changes ---------------- */
 .chapter { position: relative; height: 135vh; }
-html.motion .page:not(.is-shut) {
+/* the mask goes on what is actually paper: noon's label, not its full-screen transparent page */
+html.motion .chapter:not(.chapter--open) .page:not(.is-shut), html.motion .chapter--open .page:not(.is-shut) .page__card {
   -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0, #000 calc(var(--slat, 1) * 28px), transparent calc(var(--slat, 1) * 28px), transparent 28px);
   mask-image: repeating-linear-gradient(to bottom, #000 0, #000 calc(var(--slat, 1) * 28px), transparent calc(var(--slat, 1) * 28px), transparent 28px);
 }
@@ -196,7 +198,7 @@ html.motion .page:not(.is-shut) {
   padding-bottom: 14px; border-bottom: 1px solid var(--hair);
 }
 .page__title, .flacon__title, .acquire__title {
-  font: 300 clamp(46px, 5.4vw, 92px)/0.94 var(--serif); letter-spacing: -0.02em;
+  font: 400 clamp(46px, 5.4vw, 92px)/0.94 var(--serif); letter-spacing: -0.02em;
   margin: auto 0 28px;
 }
 em { font-style: italic; }
@@ -225,7 +227,7 @@ em { font-style: italic; }
 }
 /* the render's own soft vignette must not show as a square edge */
 .flacon__still { z-index: 0; height: auto; cursor: auto; }
-html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: none; }
+html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__turn { display: none; }
 .flacon__canvas, .flacon__still { -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent); mask-image: radial-gradient(closest-side, #000 82%, transparent); }
 .flacon__canvas:active { cursor: grabbing; }
 /* a warm lamp that follows the pointer over the close-up */
@@ -239,6 +241,10 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 .specs li { display: grid; grid-template-columns: 3em 1fr; padding: 12px 0; border-top: 1px solid rgba(239, 232, 222, 0.2); }
 .specs li:last-child { border-bottom: 1px solid rgba(239, 232, 222, 0.2); }
 .specs span { color: var(--ink-soft); }
+.flacon__turn { display: flex; align-items: center; gap: 10px; margin-top: 28px; }
+.flacon__turn button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(239, 232, 222, 0.35); background: none; color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
+.flacon__turn button:hover { border-color: var(--paper); }
+.flacon__turn .flacon__hint { margin: 0 14px 0 0; }
 .flacon__hint { margin-top: 28px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); }
 
 /* ---------------- details: two macro photographs, set off-grid ---------------- */
@@ -247,7 +253,7 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
   display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 2vw; row-gap: 6vh;
   padding: 18vh var(--pad) 20vh;
 }
-.detail__title { grid-column: 8 / 13; grid-row: 1; align-self: end; font: 300 clamp(40px, 4.4vw, 72px)/0.96 var(--serif); letter-spacing: -0.02em; }
+.detail__title { grid-column: 8 / 13; grid-row: 1; align-self: end; font: 400 clamp(40px, 4.4vw, 72px)/0.96 var(--serif); letter-spacing: -0.02em; }
 .detail__a { grid-column: 1 / 7; grid-row: 1 / 3; margin: 0; }
 .detail__b { grid-column: 8 / 12; grid-row: 2; margin: 0; }
 .detail__frame { overflow: hidden; aspect-ratio: 4 / 5; }
@@ -270,7 +276,7 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 .finale__line { z-index: 1; }
 .finale__line {
   position: absolute; left: var(--pad); bottom: 9vh; margin: 0;
-  font: 300 clamp(30px, 3.4vw, 54px)/1.02 var(--serif); color: var(--paper); opacity: 0;
+  font: 400 clamp(30px, 3.4vw, 54px)/1.02 var(--serif); color: var(--paper); opacity: 0;
 }
 /* desktop: the picture starts under the bar and the line sits top-left, clear of the word on the floor */
 @media (min-width: 761px) {
@@ -298,13 +304,13 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 .sizes legend { padding: 0; margin-bottom: 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); }
 .sizes label {
   display: grid; grid-template-columns: 1.4em 1fr auto; gap: 12px; align-items: center;
-  padding: 12px 0; border-top: 1px solid var(--hair); cursor: pointer; font: 300 21px/1.2 var(--serif);
+  padding: 12px 0; border-top: 1px solid var(--hair); cursor: pointer; font: 400 21px/1.2 var(--serif);
 }
 .sizes label:last-child { border-bottom: 1px solid var(--hair); }
 .sizes input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
 .sizes label span:last-child { font: 400 13px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .acquire__row { display: flex; align-items: center; gap: 48px; }
-.acquire__price { font: 300 44px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.acquire__price { font: 400 44px/1 var(--serif); font-variant-numeric: tabular-nums; }
 .acquire__btn {
   background: none; color: inherit; font-family: var(--mono); cursor: pointer;
   position: relative; overflow: hidden; display: inline-flex; gap: 28px; align-items: center;
@@ -358,21 +364,34 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 }
 
 /* editorial body: the story is set in the serif, mono is kept for labels and data */
-.page__text { font: 300 clamp(19px, 1.45vw, 23px)/1.4 var(--serif); max-width: 30ch; }
+.page__text { font: 400 clamp(19px, 1.45vw, 23px)/1.4 var(--serif); max-width: 30ch; }
 
-/* noon: the page turns into a low sheet laid on the floor to the left; the whole flacon stands free beside it */
+/* noon: nothing between the eye and the optics but a small museum label in the corner */
+.page__card { display: contents; }
 @media (min-width: 761px) {
   .chapter--open .page {
-    top: 52svh; height: 48svh; width: 55vw; border: 0; border-top: 1px solid var(--hair); border-right: 1px solid var(--hair);
-    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; column-gap: 3vw;
-    padding: 22px var(--pad) 5svh;
+    width: 100%; background: none; border: 0; pointer-events: none;
+    justify-content: flex-end; align-items: flex-start; padding: 0 var(--pad) 7svh;
   }
-  .chapter--open .page__meta { grid-column: 1 / -1; border: 0; padding-bottom: 0; margin-bottom: 3svh; }
-  .chapter--open .page__title { grid-column: 1; margin: 0 0 3svh; align-self: start; font-size: clamp(40px, 4vw, 68px); }
-  .chapter--open .page__text { grid-column: 2; margin: 0; align-self: start; }
+  .chapter--open .page__card {
+    display: block; pointer-events: auto; width: min(400px, 34vw);
+    background: var(--paper); padding: 20px 22px 16px;
+  }
+  .chapter--open .page__meta { margin-bottom: 18px; }
+  .chapter--open .page__title { font-size: clamp(34px, 2.8vw, 46px); margin: 0 0 14px; }
+  .chapter--open .page__text { font-size: 17px; line-height: 1.38; margin: 0 0 16px; max-width: none; }
   .chapter--open .notes__head { display: none; }
-  .chapter--open .notes { grid-column: 1 / -1; align-self: start; }
+  .chapter--open .notes div { padding: 6px 0; font-size: 12px; }
+  /* morning: the most air of the three */
+  #morning .page { padding-top: 22vh; }
+  #morning .page__title { margin-top: 0; }
 }
+/* dusk: no paper. The type sits in the shadow of the room, in the paper's colour */
+.chapter--dark .page {
+  background: none; border: 0; color: var(--paper);
+  --ink: var(--paper); --ink-soft: rgba(239, 232, 222, 0.66); --hair: rgba(239, 232, 222, 0.24);
+}
+@media (max-width: 760px) { .chapter--dark .page { background: #140d0a; } }
 
 .notes-fall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 .mist { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
@@ -385,15 +404,16 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
   .specs li { padding: 4px 0; font-size: 11px; }
   .flacon__hint { display: none; }
 }
-@media (max-width: 380px) { .bar__cta .wide { display: none; } }
+@media (max-width: 380px) { .bar__cta .wide { display: none; } .hero__meter { width: 48px; } .hero__cue { gap: 10px; letter-spacing: 0.1em; } }
 
 /* landscape phones and short windows: every page becomes a side column that fits the height */
 @media (max-height: 560px) and (orientation: landscape) {
+  .hero__cue { top: 72px; } /* below the bar */
   .bar { padding: 14px var(--pad); }
   .page, .chapter--open .page {
     display: flex; flex-direction: column;
     top: 0; height: 100svh; width: min(50vw, 460px); padding: 58px var(--pad) 12px;
-    border: 0; border-right: 1px solid var(--hair); overflow-y: auto; scrollbar-width: none;
+    border: 0; border-right: 1px solid var(--hair); /* no scroll of its own: sizes below keep it within the height */
   }
   .page__title, .chapter--open .page__title { font-size: 26px; margin: auto 0 6px; }
   .page__text, .chapter--open .page__text { display: block; font-size: 14px; line-height: 1.26; margin: 0 0 8px; }
@@ -409,4 +429,5 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
   .flacon__title { font-size: 28px; margin-bottom: 10px; }
   .specs li { padding: 4px 0; font-size: 11px; }
   .flacon__hint { display: none; }
+  .flacon__turn { position: absolute; right: var(--pad); bottom: 12px; margin: 0; z-index: 2; } /* over the photograph: the column keeps its height */
 }

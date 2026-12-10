@@ -1,7 +1,7 @@
-import '@fontsource/cormorant-garamond/300.css';
-import '@fontsource/cormorant-garamond/300-italic.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/bodoni-moda/400.css';
+import '@fontsource/bodoni-moda/400-italic.css';
+import '@fontsource/bodoni-moda/500.css';
+import '@fontsource-variable/instrument-sans/wght.css';
 import 'lenis/dist/lenis.css';
 import './style.css';
 import { gsap } from 'gsap';
@@ -95,11 +95,10 @@ const sample = (img, x, y) => { // the exact paper tone of a render, so a sectio
 };
 
 // ---------- state ----------
-// the blade of sun rests across the flacon (frame 13); on desktop it follows the cursor to the pixel:
-// measured from the renders, the band's centre sits at x = 0.087 + 0.0385 * frame of the window width
-const REST = 13;
+// a strip of light rests on the glass (frame 9); the cursor's x slides it across the front face
+const REST = 9;
 const sun = { pos: REST, target: REST, lastInput: -10 };
-const bladeAt = (x) => Math.max(0, Math.min(HERO_N - 1, (x - 0.087) / 0.0385));
+const bladeAt = (x) => Math.max(0, Math.min(HERO_N - 1, x * (HERO_N - 1)));
 const day = { progress: 0, mix: 0 };
 const toPos = (s) => ((Math.max(-1, Math.min(1, s)) + 1) / 2) * (HERO_N - 1);
 
@@ -337,6 +336,8 @@ ScrollTrigger.create({
   onUpdate: (st) => { turn.state.scroll = st.progress; },
 });
 
+// the hero's paper type would sit on the morning's paper photograph: it leaves as the day comes in
+gsap.to('.hero', { opacity: 0, ease: 'none', scrollTrigger: { trigger: '[data-day]', start: 'top bottom', end: 'top 55%', scrub: true } });
 if (!reduced) {
   gsap.utils.toArray('.page').forEach((page) => {
     gsap.from(page.querySelectorAll('.page__text, .notes__head, .notes div'), {
@@ -391,7 +392,7 @@ const heroOk = await (async () => {
   }
 })();
 const still = document.querySelector('.hero__still img');
-const noPhoto = () => document.documentElement.classList.add('no-photo'); // the title is set in type instead
+const noPhoto = () => document.documentElement.classList.add('no-photo'); // the type is kept readable on a dark ground
 if (still.complete && !still.naturalWidth) noPhoto(); else still.addEventListener('error', noPhoto);
 gsap.ticker.add(tick);
 if (!reduced) {

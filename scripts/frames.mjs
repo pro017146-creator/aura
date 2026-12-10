@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 
 const SETS = [
-  ['renders/blade-desktop', 'public/hero/desktop'],
-  ['renders/blade-mobile', 'public/hero/mobile'],
+  ['renders/hero-desktop', 'public/hero/desktop'],
+  ['renders/hero-mobile', 'public/hero/mobile'],
   ['renders/day-desktop', 'public/day/desktop'],
   ['renders/day-mobile', 'public/day/mobile'],
   ['renders/turn', 'public/turn'],

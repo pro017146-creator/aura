@@ -4,8 +4,9 @@
   --ink-soft: #5a5249;
   --hair: #cfc4b4;
   --dusk: #e0783a;
-  --serif: "Cormorant Garamond", "Times New Roman", serif;
-  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* type system: a Didone at poster scale against a grotesk at caption scale (about 1:24); one italic phrase per screen */
+  --serif: "Bodoni Moda", "Didot", "Times New Roman", serif;
+  --mono: "Instrument Sans Variable", "Helvetica Neue", Arial, sans-serif;
   --pad: 4vw;
 }
 
@@ -109,38 +110,40 @@ main { position: relative; } /* no stacking context of its own: the hero type bl
 main > :not(.hero) { position: relative; z-index: 3; } /* every later page sits above the falling notes */
 /* the first screen is a dark room cut by one blade of sun: its type is paper on shadow */
 .hero { position: relative; height: 100svh; --ink: var(--paper); color: var(--paper); }
-.bar:not(.is-solid) { --ink: var(--paper); color: var(--paper); mix-blend-mode: difference; } /* readable on shadow and on the blade alike */
+.bar:not(.is-solid) { --ink: var(--paper); color: var(--paper); }
+html.no-photo .hero { background: #16110e; } /* the photograph failed: the type stays paper on stone */
 .bar:not(.is-solid) .bar__cta:hover, .bar:not(.is-solid) .bar__cta:focus-visible { color: #1c1a17; }
 html:not(.past-hero) .cursor { --ink: var(--paper); }
 html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
-/* the visible title is part of the rendered photograph; this one is for screen readers */
+/* Hero "Cinematic": the word AURA is as heavy as the flacon; left half type, right half glass */
 .hero__title {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  position: absolute; left: calc(var(--pad) - 0.04em); bottom: 17vh;
+  font: 400 clamp(96px, 19.5vw, 340px)/0.8 var(--serif); letter-spacing: -0.035em;
 }
-/* the photograph settles into paper at the bottom, so the small type is read on calm ground */
-.hero__note, .hero__cue { mix-blend-mode: difference; } /* paper on shadow, ink on the blade */
-.hero__note {
-  position: absolute; left: var(--pad); bottom: 9vh; width: min(360px, 80vw);
+.hero__kicker {
+  position: absolute; left: var(--pad); bottom: calc(17vh + min(15.6vw, 272px) + 28px);
+  display: flex; gap: 28px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.16em;
 }
-.eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink); opacity: 0.75; margin-bottom: 14px; }
-.lede { font-size: 13px; line-height: 1.65; }
+.hero__foot {
+  position: absolute; left: var(--pad); right: 42%; bottom: 6vh;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
+}
+.hero__line { font: italic 400 clamp(19px, 1.8vw, 26px)/1.2 var(--serif); letter-spacing: -0.01em; white-space: nowrap; }
 .hero__cue {
-  position: absolute; right: var(--pad); bottom: 9vh;
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink);
+  position: absolute; right: var(--pad); top: 13vh; /* the empty dark corner beside the cap */
+  display: grid; gap: 14px; text-align: right;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--ink); opacity: 0.75;
 }
-.cue-key { display: inline-block; padding: 0 4px; }
 
 html.js .bar, html.js .hero__cue { opacity: 0; animation: aura-show 0s 7s forwards; }
 html:not(.js) .finale__line { opacity: 1; }
-/* the frames and the photograph both failed: the title is set in type */
-html.no-photo .hero__title {
-  position: absolute; width: auto; height: auto; overflow: visible; clip: auto;
-  left: var(--pad); top: 16vh; font: 300 clamp(96px, 22vw, 320px)/0.9 var(--serif); letter-spacing: -0.02em;
+.hero__buy { /* the CTA is a word, a long rule and the price */
+  display: inline-flex; align-items: baseline; gap: 18px; white-space: nowrap;
+  font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em;
 }
-.hero__buy {
-  display: inline-block; margin-top: 18px; padding-bottom: 3px; border-bottom: 1px solid var(--ink);
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
-}
+.hero__buy i { display: inline-block; width: 96px; height: 1px; background: currentColor; transform: translateY(-3px) scaleX(0.7); transform-origin: left; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.1, 1); }
+.hero__buy:hover i, .hero__buy:focus-visible i { transform: translateY(-3px) scaleX(1); }
+.hero__buy b { font: 400 22px var(--serif); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 .bar__cta { padding: 6px 12px; margin: -7px 0; border: 1px solid var(--ink); border-radius: 999px; }
 .bar nav a.bar__cta::after { display: none; }
 .bar__cta:hover, .bar__cta:focus-visible { background: var(--ink); color: var(--paper); }
@@ -149,8 +152,11 @@ html.no-photo .hero__title {
   .bar { grid-template-columns: auto 1fr; padding: 18px var(--pad); }
   .bar nav { justify-self: end; gap: 18px; font-size: 10px; align-items: baseline; }
   .clock { display: none; }
-  .hero__note { bottom: 13vh; }
-  .hero__cue { left: var(--pad); right: auto; bottom: 5vh; }
+  .hero__title { left: 50%; bottom: auto; top: 8.5vh; transform: translateX(-50%); font-size: 26vw; }
+  .hero__kicker { left: 50%; bottom: auto; top: calc(8.5vh + 21.5vw + 12px); transform: translateX(-50%); white-space: nowrap; gap: 20px; font-size: 10.5px; }
+  .hero__foot { right: var(--pad); bottom: 5vh; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .hero__line { white-space: normal; }
+  .hero__cue { display: none; }
 }
 
 /* ---------------- chapters: a paper page slides over the photograph while the light changes ---------------- */

@@ -16,7 +16,7 @@
     <!-- the photograph without any script: first paint, no-JS, reduced motion, and the fallback if the films fail -->
     <picture class="hero__still">
       <source media="(max-aspect-ratio: 9/10)" srcset="hero/mobile/sun_12.webp" width="1080" height="1920" />
-      <img src="hero/desktop/sun_12.webp" width="1920" height="1200" fetchpriority="high" alt="The AURA flacon in a dark paper room, one blade of sunlight cutting across the glass and the word AURA on the wall." />
+      <img src="hero/desktop/sun_12.webp" width="1920" height="1200" fetchpriority="high" alt="The AURA flacon on black stone, the rose liquid lit from behind, a strip of light on the glass." />
     </picture>
     <canvas id="scene" aria-hidden="true"></canvas>
     <div class="blinds" data-blinds aria-hidden="true">
@@ -36,13 +36,13 @@
 
     <main id="top">
       <section class="hero">
+        <p class="hero__kicker"><span>Eau de parfum Nº 01</span><span>Rose de Midi</span></p>
         <h1 class="hero__title">AURA</h1>
-        <div class="hero__note">
-          <p class="eyebrow">No. 01 — Eau de Parfum</p>
-          <p class="lede">A scent that keeps the hours of one room: cold paper at dawn, warm skin at noon, amber dust at dusk.</p>
-          <a class="hero__buy" href="#acquire">50 ml · € 165 <span aria-hidden="true">→</span></a>
+        <div class="hero__foot">
+          <p class="hero__line">Bottled at the hour the sun is highest.</p>
+          <a class="hero__buy" href="#acquire">Reserve 50 ml<i aria-hidden="true"></i><b>€ 165</b></a>
         </div>
-        <p class="hero__cue"><span data-cue>Move the light</span> <span class="cue-key">↔</span> · <span data-press>Press the glass</span> · <span data-scroll>Scroll to let the day pass</span></p>
+        <p class="hero__cue"><span data-cue>Move the light</span><span data-press>Press the glass</span><span data-scroll>Scroll through the day</span></p>
       </section>
 
       <!-- One day in the room: the photograph behind keeps changing light while each chapter's page slides over it -->

@@ -7,8 +7,8 @@ gsap.registerPlugin(SplitText);
 
 // Where things are in the rendered hero frames, as fractions of the frame (measured on the renders)
 const SPOTS = {
-  desktop: { box: [0.52, 0.33, 0.70, 0.83], nozzle: [0.61, 0.49], dir: Math.PI * 1.06 },
-  mobile: { box: [0.34, 0.44, 0.66, 0.75], nozzle: [0.5, 0.525], dir: Math.PI * 1.15 },
+  desktop: { box: [0.585, 0.07, 0.87, 0.9], nozzle: [0.715, 0.315], dir: Math.PI * 1.04 },
+  mobile: { box: [0.3, 0.3, 0.71, 0.72], nozzle: [0.49, 0.415], dir: Math.PI * 1.15 },
 };
 
 export function initMist({ frame, kind }) {
@@ -48,7 +48,7 @@ export function initMist({ frame, kind }) {
   d.fillStyle = dg;
   d.fillRect(0, 0, 32, 32);
 
-  const split = new SplitText('.hero__note .lede, .hero__note .eyebrow', { type: 'words,chars' });
+  const split = new SplitText('.hero__line, .hero__kicker', { type: 'words,chars' });
   let parts = [];
   let running = false;
 

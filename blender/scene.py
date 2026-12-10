@@ -658,6 +658,20 @@ def hero(which):
         area("CapL", 0.12, 0.12, 2.5, (-0.16, -0.12, 0.16), (0, 0, 0.135))
         for o in strips:
             o.hide_render = True
+        # the cursor's light: one tall soft strip that only the glass and the cap see, sliding left to right
+        global SWEEP
+        # a softbox with falloff, not a hard light: its reflection is a sheen that fades at both edges, never a white block
+        sbm, sbn = principled("Softbox", **{"Base Color": (0, 0, 0, 1), "Emission Color": (1.0, 0.95, 0.9, 1), "Emission Strength": 1.0})
+        st = sbm.node_tree; tc = st.nodes.new("ShaderNodeTexCoord"); sx = st.nodes.new("ShaderNodeSeparateXYZ")
+        st.links.new(tc.outputs["Generated"], sx.inputs[0])
+        prof = st.nodes.new("ShaderNodeFloatCurve")  # 0 at the edges, 1 in the middle, soft shoulders
+        cv = prof.mapping.curves[0]; cv.points[0].location = (0, 0); cv.points[1].location = (1, 0)
+        cv.points.new(0.5, 1.0); cv.points.new(0.25, 0.35); cv.points.new(0.75, 0.35); prof.mapping.update()
+        st.links.new(sx.outputs[0], prof.inputs["Value"])
+        mul = st.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = float(os.environ.get("SWEEP_E", "11"))
+        st.links.new(prof.outputs[0], mul.inputs[0]); st.links.new(mul.outputs[0], sbn.inputs["Emission Strength"])
+        SWEEP = plane("Sweep", 0.09, 0.5, (0.0, -0.30, 0.12), mat=sbm)
+        SWEEP.visible_camera = False; SWEEP.visible_shadow = False
         scene.view_settings.exposure = -0.4
         if PORTRAIT:
             aim_cam((0.0, -0.56, 0.05), (0.0, 0.0, 0.088), 50, 5.6, (0.0, -0.02, 0.08))
@@ -707,7 +721,21 @@ def hero(which):
             aim_cam((-0.015, -0.50, 0.125), (-0.01, -0.06, 0.06), 40, 8.0, (0.0, -0.02, 0.07))
         else:
             aim_cam((0.10, -0.62, 0.17), (0.02, -0.08, 0.05), 45, 8.0, (0.0, -0.04, 0.07))
+    if which == "A" and FRAMES:  # the site maps the cursor (and the intro) onto these
+        for i in range(FRAMES):
+            sweep_to(-1 + 2 * i / (FRAMES - 1))
+            render_to(OUT.replace("#", f"{i:02d}"))
+        return
+    if which == "A":
+        sweep_to(float(os.environ.get("SWEEP_K", "0.2")))
     render_to(OUT)
+
+SWEEP = None
+def sweep_to(k):
+    """k in -1..1: the strip travels on an arc in front of the flacon, from the left to the right of the camera."""
+    a = math.radians(-54 + 26 * (k + 1))  # -54 .. -2 deg: the glint crosses the whole front face
+    SWEEP.location = (0.30 * math.sin(a), -0.30 * math.cos(a), 0.12)
+    SWEEP.rotation_euler = (Vector((0, 0, 0.09)) - SWEEP.location).to_track_quat("Z", "Y").to_euler()  # the plane's front faces the glass
 
 if "--hero" in argv:
     hero(argv[argv.index("--hero") + 1])

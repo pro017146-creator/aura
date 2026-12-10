@@ -113,13 +113,19 @@ function onTilt(e) {
   sun.lastInput = performance.now() / 1000;
 }
 if ('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) {
-  document.querySelector('[data-cue]').textContent = 'Tilt the light';
-  document.querySelector('[data-press]').textContent = 'Tap the glass';
-  document.querySelector('[data-scroll]').textContent = 'Scroll';
+  document.querySelector('[data-cue]').textContent = 'Tilt or drag the light';
   const ask = DeviceOrientationEvent.requestPermission;
   if (typeof ask === 'function') {
     addEventListener('touchend', () => ask().then((r) => r === 'granted' && addEventListener('deviceorientation', onTilt)).catch(() => {}), { once: true });
   } else addEventListener('deviceorientation', onTilt);
+}
+
+// touch: a finger on the first screen moves the light too, for phones without motion sensors or when they are refused
+if (matchMedia('(pointer: coarse)').matches) {
+  document.querySelector('.hero').addEventListener('touchmove', (e) => {
+    sun.target = bladeAt(e.touches[0].clientX / innerWidth);
+    sun.lastInput = performance.now() / 1000;
+  }, { passive: true });
 }
 
 function setClock(minutes, deg) {
@@ -239,7 +245,7 @@ const fin = (() => {
       const key = `${p.toFixed(4)}|${seq.version}`;
       if (key === lastKey) return;
       lastKey = key;
-      drawSeq(c, seq, (0.3 + 0.7 * p) * (FIN_N - 1), 1, cover); // skip the noisiest frames: the letters are already gathering
+      drawSeq(c, seq, (0.12 + 0.88 * p) * (FIN_N - 1), 1, cover); // from just off the glass (the arch already shows) the camera pulls back while the word gathers
     },
     release() { seq?.release(); lastKey = ''; },
   };
@@ -358,6 +364,11 @@ if (!reduced) {
   slatPages();
   sunCursor();
   lampOver(document.querySelector('[data-flacon]'));
+  // the object chapter opens through the arch of the flacon's window, then the arch widens into the whole screen
+  gsap.fromTo('.flacon__stage', { clipPath: 'inset(16% 31% 0% 31% round 40vw 40vw 0vw 0vw)' }, {
+    clipPath: 'inset(0% 0% 0% 0% round 0vw 0vw 0vw 0vw)', ease: 'none',
+    scrollTrigger: { trigger: '[data-flacon]', start: 'top bottom', end: 'top top', scrub: true },
+  });
   magnetic(document.querySelector('[data-acquire]'));
   gsap.from('.acquire__still, .facts div, .acquire__row, .acquire__note', {
     y: 40, opacity: 0, duration: 1.3, stagger: 0.1, ease: 'power3.out',
@@ -384,12 +395,12 @@ addEventListener('resize', resize);
 // The first screen opens whatever happens to the films: a failed or slow frame never holds the blinds shut.
 const heroOk = await (async () => {
   try {
-    // slow link: after 3.5 s the blinds open onto the still photograph (the film's middle frame);
-    // the film keeps loading and takes over the moment it can, without the intro sweep
-    const loaded = await Promise.race([makeScene(current), wait(3500).then(() => 0)]);
+    // the blinds never hold the page: after 1.2 s they open onto the still photograph (the film's middle frame);
+    // on a slow link the film keeps loading and takes over the moment it can, without the intro sweep
+    const loaded = await Promise.race([makeScene(current), wait(1200).then(() => 0)]);
     if (!S.hero || !loaded) return false;
     const first = S.hero.blobs.findIndex(Boolean);
-    return !!(await Promise.race([S.hero.at(first), wait(1500)]));
+    return !!(await Promise.race([S.hero.at(first), wait(600)]));
   } catch {
     return false;
   }

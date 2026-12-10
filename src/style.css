@@ -36,8 +36,8 @@ a { color: inherit; text-decoration: none; }
 .skip:focus { top: 12px; }
 html:not(.js) .blinds { display: none; }
 /* if the script never runs to the end, the page still opens on its own */
-html.js .blinds { animation: aura-gone 0s 16s forwards; }
-@keyframes aura-gone { to { visibility: hidden; } }
+html.js .blinds { animation: aura-gone 0.6s 2.6s forwards; } /* a stalled or missing script still shows the photograph within 3 s */
+@keyframes aura-gone { to { opacity: 0; visibility: hidden; } }
 @keyframes aura-show { to { opacity: 1; } }
 /* opening: paper slats that tilt open like blinds once the photograph is ready */
 .blinds {
@@ -91,7 +91,11 @@ html.js .blinds { animation: aura-gone 0s 16s forwards; }
 }
 .bar { transition: background-color 0.5s, border-color 0.5s; border-bottom: 1px solid transparent; }
 .bar.is-solid { background: var(--paper); border-bottom-color: var(--hair); }
-.wordmark { font: 400 15px/1 var(--mono); letter-spacing: 0.42em; }
+/* the house mark: the flacon's arch and the AURA wordmark (scripts/wordmark.py: Bodoni outlines, crossbar-less A, spaced by eye) */
+.wm { display: block; height: 0.78em; width: auto; fill: currentColor; overflow: visible; }
+.wordmark { display: inline-flex; align-items: flex-end; gap: 11px; color: inherit; }
+.wordmark .wm { height: 12.5px; }
+.arch { height: 17px; width: auto; fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .bar nav { display: flex; gap: 40px; }
 .bar nav a { position: relative; }
 .bar nav a::after {
@@ -117,11 +121,11 @@ html:not(.past-hero) .cursor { --ink: var(--paper); }
 html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
 /* Hero "Cinematic": the word AURA is as heavy as the flacon; left half type, right half glass */
 .hero__title {
-  position: absolute; left: calc(var(--pad) - 0.04em); bottom: 17vh;
-  font: 400 clamp(96px, 19.5vw, 340px)/0.8 var(--serif); letter-spacing: -0.035em;
+  position: absolute; left: var(--pad); bottom: 17vh; margin: 0;
+  font: 400 clamp(96px, 18vw, 320px)/0.8 var(--serif); /* the wordmark ends where the glass begins */
 }
 .hero__kicker {
-  position: absolute; left: var(--pad); bottom: calc(17vh + min(15.6vw, 272px) + 28px);
+  position: absolute; left: var(--pad); bottom: calc(17vh + min(14vw, 250px) + 26px);
   display: flex; gap: 28px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.16em;
 }
 .hero__foot {
@@ -132,7 +136,7 @@ html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
 .hero__cue {
   position: absolute; right: var(--pad); top: 13vh; /* the empty dark corner beside the cap */
   display: grid; gap: 14px; text-align: right;
-  font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--ink); opacity: 0.75;
+  font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--ink); opacity: 0.85;
 }
 
 /* a meter of the light: the dot rides with the softbox, so moving the mouse visibly moves something */
@@ -160,14 +164,13 @@ html:not(.js) .finale__line { opacity: 1; }
   .bar nav { justify-self: end; gap: 18px; font-size: 10px; align-items: baseline; }
   .clock { display: none; }
   .hero__title { left: 50%; bottom: auto; top: 8.5vh; transform: translateX(-50%); font-size: 26vw; }
-  .hero__kicker { left: 50%; bottom: auto; top: calc(8.5vh + 21.5vw + 12px); transform: translateX(-50%); white-space: nowrap; gap: 20px; font-size: 10.5px; }
+  .hero__kicker { left: 50%; bottom: auto; top: calc(8.5vh + 20.5vw + 14px); transform: translateX(-50%); white-space: nowrap; gap: 20px; font-size: 10.5px; }
   /* on the phone the line sits on the flacon's bright reflection: a low scrim of the stone keeps it readable */
   .hero__foot { left: 0; right: 0; bottom: 0; padding: 16vh var(--pad) 5vh; flex-direction: column; align-items: flex-start; gap: 12px;
     background: linear-gradient(to bottom, rgba(18, 12, 9, 0), rgba(18, 12, 9, 0.82) 55%); }
   .hero__line { white-space: normal; }
   /* the phone keeps one cue, above the line: tilt, and the dot moves with the light */
   .hero__cue { top: auto; bottom: calc(5vh + 104px); left: var(--pad); right: auto; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 10px; }
-  .hero__cue [data-press], .hero__cue [data-scroll] { display: none; }
   .hero__meter { width: 72px; margin: 0; }
 }
 
@@ -196,18 +199,18 @@ em { font-style: italic; }
 .page__text { max-width: 40ch; margin-bottom: 40px; }
 .notes__head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); margin-bottom: 8px; }
 .notes div {
-  display: grid; grid-template-columns: 1.3fr 1fr 3.5em; gap: 12px;
+  display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px;
   padding: 10px 0; border-top: 1px solid var(--hair);
 }
 .notes div:last-child { border-bottom: 1px solid var(--hair); }
 .notes dd { margin: 0; color: var(--ink-soft); }
-.notes dd:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.notes dd { text-align: right; }
 
 /* ---------------- the flacon, turning ---------------- */
 /* the object is shown in the hero's studio: dark stone, paper type */
-.flacon { position: relative; height: 200vh; background: var(--turn-bg, #1e1713); color: var(--paper); --ink: var(--paper); --ink-soft: rgba(239, 232, 222, 0.6); }
+.flacon { position: relative; height: 200vh; color: var(--paper); --ink: var(--paper); --ink-soft: rgba(239, 232, 222, 0.6); }
 .flacon__stage {
-  position: sticky; top: 0; height: 100svh;
+  position: sticky; top: 0; height: 100svh; background: var(--turn-bg, #1e1713); /* the dusk photograph shows around the opening arch */
   display: grid; grid-template-columns: 5fr 7fr; align-items: center; gap: 4vw;
   padding: 0 var(--pad);
 }
@@ -244,6 +247,8 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 .detail__a { grid-column: 1 / 7; grid-row: 1 / 3; margin: 0; }
 .detail__b { grid-column: 8 / 12; grid-row: 2; margin: 0; }
 .detail__frame { overflow: hidden; aspect-ratio: 4 / 5; }
+/* the brand's arch, used once here: the macro of the cap is framed like the window inside the flacon */
+.detail__a .detail__frame { border-radius: 999px 999px 0 0; }
 .detail__frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .detail figcaption { display: grid; grid-template-columns: 3em 1fr; padding-top: 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
 .detail figcaption span { color: var(--ink-soft); }
@@ -274,15 +279,17 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
   position: relative; background: var(--paper);
   padding: 22vh var(--pad) 16vh;
 }
-.acquire__title { font-size: clamp(84px, 15vw, 260px); line-height: 0.86; margin: 18px 0 7vh -0.04em; }
+.acquire__title { font-size: clamp(84px, 15vw, 260px); line-height: 0.86; margin: 18px 0 7vh; }
+.acquire__title .wm { display: inline-block; height: 0.74em; margin-right: 0.12em; }
 .acquire__grid { display: grid; grid-template-columns: 5fr 6fr; gap: 6vw; align-items: end; }
-.acquire__still { margin: 0; aspect-ratio: 1; overflow: hidden; }
+.acquire__still { margin: 0; aspect-ratio: 4 / 5; overflow: hidden; }
+.acquire__lede { font: 400 clamp(22px, 1.9vw, 30px)/1.25 var(--serif); max-width: 24ch; margin: 0 0 36px; }
 .acquire__still img { width: 100%; height: 100%; object-fit: cover; display: block; } /* a print of the studio shot on the paper page */
-.facts { margin: 0 0 40px; max-width: 520px; }
+.facts { margin: 44px 0 0; max-width: 520px; }
 .facts div { display: grid; grid-template-columns: 11em 1fr; padding: 12px 0; border-top: 1px solid var(--hair); }
 .facts div:last-child { border-bottom: 1px solid var(--hair); }
 .facts dt { color: var(--ink-soft); text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; }
-.facts dd { margin: 0; font: 300 21px/1.2 var(--serif); }
+.facts dd { margin: 0; font: 400 17px/1.3 var(--serif); }
 .sizes { border: 0; padding: 0; margin: 0 0 40px; max-width: 520px; min-width: 0; }
 .sizes legend { padding: 0; margin-bottom: 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); }
 .sizes label {
@@ -292,7 +299,6 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 .sizes label:last-child { border-bottom: 1px solid var(--hair); }
 .sizes input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
 .sizes label span:last-child { font: 400 13px/1 var(--mono); font-variant-numeric: tabular-nums; }
-.acquire__ship { margin-top: 28px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink); }
 .acquire__row { display: flex; align-items: center; gap: 48px; }
 .acquire__price { font: 300 44px/1 var(--serif); font-variant-numeric: tabular-nums; }
 .acquire__btn {
@@ -311,7 +317,7 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__hint { display: no
 .acquire__btn:hover, .acquire__btn:focus-visible, .acquire__btn[data-done] { color: var(--paper); }
 .acquire__btn:hover::before, .acquire__btn:focus-visible::before, .acquire__btn[data-done]::before { transform: none; }
 .acquire__btn[data-done] { pointer-events: none; }
-.acquire__note { margin: 32px 0 0; max-width: 40ch; font-size: 11px; color: var(--ink-soft); }
+.acquire__note { margin: 24px 0 0; max-width: 46ch; padding-left: 14px; border-left: 1px solid #6B3524; font-size: 12.5px; line-height: 1.5; color: var(--ink); } /* said plainly, next to the button */
 .foot {
   position: relative; z-index: 3; background: var(--paper);
   display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap;

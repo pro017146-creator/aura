@@ -44,3 +44,11 @@ if (existsSync('renders/macro')) {
     console.log(out, `${(statSync(out).size / 1e3).toFixed(0)} kB`);
   }
 }
+
+// the shop still: the flacon with its box
+if (existsSync('renders/shop/shop.png')) {
+  mkdirSync('public/shop', { recursive: true });
+  const out = 'public/shop/shop.webp';
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', 'renders/shop/shop.png', '-c:v', 'libwebp', '-quality', '82', out]);
+  console.log(out, `${(statSync(out).size / 1e3).toFixed(0)} kB`);
+}

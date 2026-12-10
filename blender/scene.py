@@ -240,7 +240,7 @@ def text(name, body_txt, size, font, z, mat, extrude=0.00012, spacing=1.0, align
     return t
 
 # etched into the thick clear base, under the liquid
-et1 = text("EtchName", "AURA", 0.0088, "CormorantGaramond-Light.ttf", 0.0105, frost, spacing=1.6)
+et1 = text("EtchName", "AURA", 0.0086, "BodoniModa-400-normal.ttf", 0.0105, frost, spacing=1.6)
 et2 = text("EtchSub", "N° 01  ·  EAU DE PARFUM  ·  50 ML", 0.0019, "IBMPlexMono-Regular.ttf", 0.0052, frost, spacing=1.2)
 for t in (et1, et2):
     t.location.y = -D / 2 + 0.00006
@@ -622,6 +622,54 @@ def aim_cam(loc, aim, lens, fstop, focus):
     cam_o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     cam.dof.focus_distance = (Vector(focus) - Vector(loc)).length
 
+def softbox(name, w, h, loc, aim, strength, color=(1.0, 0.95, 0.9)):
+    """A softbox with falloff, not a hard light: its reflection is a sheen that fades at both edges, never a white block."""
+    sbm, sbn = principled(name, **{"Base Color": (0, 0, 0, 1), "Emission Color": (*color, 1), "Emission Strength": 1.0})
+    st = sbm.node_tree; tc = st.nodes.new("ShaderNodeTexCoord"); sx = st.nodes.new("ShaderNodeSeparateXYZ")
+    st.links.new(tc.outputs["Generated"], sx.inputs[0])
+    prof = st.nodes.new("ShaderNodeFloatCurve")  # 0 at the edges, 1 in the middle, soft shoulders
+    cv = prof.mapping.curves[0]; cv.points[0].location = (0, 0); cv.points[1].location = (1, 0)
+    cv.points.new(0.5, 1.0); cv.points.new(0.25, 0.35); cv.points.new(0.75, 0.35); prof.mapping.update()
+    st.links.new(sx.outputs[0], prof.inputs["Value"])
+    mul = st.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = strength
+    st.links.new(prof.outputs[0], mul.inputs[0]); st.links.new(mul.outputs[0], sbn.inputs["Emission Strength"])
+    o = plane(name, w, h, loc, mat=sbm)
+    o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("Z", "Y").to_euler()  # the plane's front faces the glass
+    o.visible_camera = False; o.visible_shadow = False
+    return o
+
+def a_light(v):
+    """Hero A lighting, three set-ups for the review. Common: no square reflections, deeper rose, warmer brushed brass."""
+    O = bpy.data.objects
+    capcol = bpy.data.collections.new("CapOnly")  # the cap light never draws a square on the glass
+    for o in O:
+        if o.name.startswith(("Cap", "Collar", "Neck", "Crimp")) and o.type == "MESH":
+            capcol.objects.link(o)
+    O["CapL"].light_linking.receiver_collection = capcol
+    mn.inputs["Base Color"].default_value = srgb("#D9B37A")  # brass, not chrome: warmer and a touch darker
+    mn.inputs["Roughness"].default_value = 0.2
+    mn.inputs["Anisotropic"].default_value = 0.85
+    a = liquid.node_tree.nodes["Volume Absorption"]
+    a.inputs["Color"].default_value = (0.96, 0.33, 0.31, 1); a.inputs["Density"].default_value = 58.0  # deeper, clearer rose
+    cardo = O["Card"]; cardo.scale = (0.075, 0.08, 1)  # wider than the window: no inner rectangle shows through
+    for n in A_CARD[0].node_tree.nodes:
+        if n.type == "MATH" and n.operation == "POWER": n.inputs[1].default_value = 2.4
+        if n.type == "MATH" and n.operation == "MULTIPLY": n.inputs[1].default_value = 2.2
+    # the etched name reads against the clear base
+    fb = frost.node_tree.nodes["Principled BSDF"]  # frosted glass scatters the light already inside the base: a faint warm glow
+    fb.inputs["Emission Color"].default_value = (1.0, 0.86, 0.74, 1); fb.inputs["Emission Strength"].default_value = float(os.environ.get("ETCH_E", "0.5"))
+    if v == "1":  # one tall softbox high on the left, a dark side on the right: Byredo-like stillness
+        O["Top"].hide_render = True
+        softbox("KeyL", 0.12, 0.55, (-0.30, -0.12, 0.22), (0, 0, 0.09), 4.5)
+    elif v == "2":  # backlight: the liquid is lit by what is behind it, the front stays almost black
+        cardo.hide_render = True
+        area("Back", 0.08, 0.10, 9.0, (0.0, 0.16, 0.07), (0, 0, 0.07), (1.0, 0.62, 0.45)).light_linking.receiver_collection = lit
+        O["Wash"].data.energy *= 1.6
+    elif v == "3":  # the classic pack shot: two narrow strips behind the edges, gradient walls of light in the glass
+        O["Top"].hide_render = True; O["RimL"].hide_render = True; O["RimR"].hide_render = True
+        for x in (-1, 1):
+            softbox(f"Strip{x}", 0.05, 0.6, (0.20 * x, 0.10, 0.12), (0, 0, 0.09), 14.0)
+
 def hero(which):
     lookdev()
     root.location = (0, 0, 0)
@@ -662,19 +710,9 @@ def hero(which):
             o.hide_render = True
         # the cursor's light: one tall soft strip that only the glass and the cap see, sliding left to right
         global SWEEP
-        # a softbox with falloff, not a hard light: its reflection is a sheen that fades at both edges, never a white block
-        sbm, sbn = principled("Softbox", **{"Base Color": (0, 0, 0, 1), "Emission Color": (1.0, 0.95, 0.9, 1), "Emission Strength": 1.0})
-        st = sbm.node_tree; tc = st.nodes.new("ShaderNodeTexCoord"); sx = st.nodes.new("ShaderNodeSeparateXYZ")
-        st.links.new(tc.outputs["Generated"], sx.inputs[0])
-        prof = st.nodes.new("ShaderNodeFloatCurve")  # 0 at the edges, 1 in the middle, soft shoulders
-        cv = prof.mapping.curves[0]; cv.points[0].location = (0, 0); cv.points[1].location = (1, 0)
-        cv.points.new(0.5, 1.0); cv.points.new(0.25, 0.35); cv.points.new(0.75, 0.35); prof.mapping.update()
-        st.links.new(sx.outputs[0], prof.inputs["Value"])
-        mul = st.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = float(os.environ.get("SWEEP_E", "11"))
-        st.links.new(prof.outputs[0], mul.inputs[0]); st.links.new(mul.outputs[0], sbn.inputs["Emission Strength"])
-        SWEEP = plane("Sweep", 0.09, 0.5, (0.0, -0.30, 0.12), mat=sbm)
-        SWEEP.visible_camera = False; SWEEP.visible_shadow = False
+        SWEEP = softbox("Sweep", 0.09, 0.5, (0.0, -0.30, 0.12), (0, 0, 0.09), float(os.environ.get("SWEEP_E", "8")))
         scene.view_settings.exposure = -0.4
+        a_light(os.environ.get("LIGHT", "1"))  # set-up 1 chosen: research/hero/L.png
         if PORTRAIT:
             aim_cam((0.0, -0.56, 0.05), (0.0, 0.0, 0.088), 50, 5.6, (0.0, -0.02, 0.08))
         else:
@@ -730,17 +768,65 @@ def hero(which):
         A_STONE[1].inputs["Base Color"].default_value = srgb("#2B1D15")  # warm dusk stone, dark enough to hold the word
         A_STONE[1].inputs["Roughness"].default_value = 0.35
         bpy.data.lights["Caustic"].energy = float(os.environ.get("CAUSTIC_E", "11"))
+        O = bpy.data.objects; O["KeyL"].hide_render = True
+        far_loc, far_aim, far_lens = cam_o.location.copy(), Vector((0.0, -0.03, 0.07)), cam.lens
+        near_loc, near_aim = Vector((0.012, -0.095, 0.072)), Vector((0.0, 0.0, 0.07))
         for i in range(max(FRAMES, 1)):
-            finale(i / max(FRAMES - 1, 1) if FRAMES else float(os.environ.get("FOCUS", "1")))
+            f = i / max(FRAMES - 1, 1) if FRAMES else float(os.environ.get("FOCUS", "1"))
+            finale(f)
+            # the camera starts against the glass, inside the rose light, and pulls back and up as the word gathers
+            t = min(1.0, f / 0.75); t = t * t * (3 - 2 * t)
+            loc = near_loc.lerp(far_loc, t); aim = near_aim.lerp(far_aim, t)
+            aim_cam(loc, aim, 85 + (far_lens - 85) * t, 1.8 + (5.6 - 1.8) * t,
+                    Vector((0, -0.02, 0.07)).lerp(Vector((0, -0.09, 0.0)), t))
             render_to(OUT.replace("#", f"{i:02d}"))
+        return
+    if which == "A" and "--acquire" in argv:  # the shop still: the flacon in front of its own box, a new angle
+        SWEEP.hide_render = True
+        bx, by, bz = 0.112, 0.066, 0.19
+        pm, pn = principled("Board", **{"Base Color": srgb("#E9E1D4"), "Roughness": 0.75})
+        nt = pm.node_tree; nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 2500.0
+        bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.05
+        nt.links.new(nz.outputs["Fac"], bp.inputs["Height"]); nt.links.new(bp.outputs[0], pn.inputs["Normal"])
+        box = rounded_box("Box", bx, by, bz, 0.0, 0.0008, 0.0008, seg=3); give(box, pm)
+        foil, _ = principled("Foil", **{"Base Color": srgb("#C9A36A"), "Metallic": 1.0, "Roughness": 0.28})
+        # the brand's arch, hot-foiled on the front: the window of the flacon drawn as one line
+        cu = bpy.data.curves.new("ArchLine", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.00035
+        sp = cu.splines.new("POLY"); r, base, top = 0.03, 0.045, 0.125
+        pts = [(-r, base)] + [(-r * math.cos(a), top + r * math.sin(a)) for a in [math.pi * j / 48 for j in range(49)]] + [(r, base)]
+        sp.points.add(len(pts) - 1)
+        for pt, (x, z) in zip(sp.points, pts): pt.co = (x, -by / 2 - 0.0002, z, 1)
+        arch = bpy.data.objects.new("ArchLine", cu); scene.collection.objects.link(arch); cu.materials.append(foil)
+        name = text("BoxName", "AURA", 0.016, "BodoniModa-400-normal.ttf", 0.108, ink, extrude=0.00002, spacing=1.5)
+        sub = text("BoxSub", "N° 01 · EAU DE PARFUM · 50 ML", 0.0032, "IBMPlexMono-Regular.ttf", 0.022, ink, extrude=0.00002, spacing=1.3)
+        for o in (arch, name, sub):
+            if o is not arch: o.location.y = -by / 2 - 0.0002
+            o.parent = box
+        box.location = (-0.105, 0.09, 0.0); box.rotation_euler.z = math.radians(14)  # the flacon keeps the hero's pose and backlight card
+        bpy.data.objects["KeyL"].hide_render = True
+        softbox("BoxKey", 0.4, 0.5, (-0.35, -0.25, 0.35), (-0.04, 0.03, 0.09), 3.0)
+        A_WALL.inputs["Base Color"].default_value = srgb("#30241C")
+        aim_cam((-0.015, -0.72, 0.16), (-0.045, 0.02, 0.088), 85, 8.0, (0.0, -0.01, 0.08))
+        render_to(OUT)
         return
     if which == "A" and "--macro" in argv:  # details for the editorial pair, in the studio light
         SWEEP.hide_render = True
         if argv[argv.index("--macro") + 1] == "cap":
-            aim_cam((0.07, -0.19, 0.19), (0.0, 0.0, 0.133), 100, 2.8, (0.0, -0.012, 0.135))
-            scene.view_settings.exposure -= 0.4  # polished brass clips before the glass does
+            # product-photo light on the brass: two big soft sources make long gradients down the flutes, not white lines
+            bpy.data.objects["CapL"].hide_render = True; bpy.data.objects["KeyL"].hide_render = True
+            softbox("CapBoxL", 0.25, 0.35, (-0.16, -0.10, 0.20), (0, 0, 0.135), 2.6)
+            softbox("CapBoxR", 0.10, 0.35, (0.15, -0.02, 0.18), (0, 0, 0.135), 1.4, (1.0, 0.85, 0.7))
+            # turned brass: fine circular tooling marks break up the reflections
+            nt = metal.node_tree; nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 900.0
+            mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1.0, 1.0, 0.02)
+            tc = nt.nodes.new("ShaderNodeTexCoord"); nt.links.new(tc.outputs["Object"], mp.inputs[0]); nt.links.new(mp.outputs[0], nz.inputs[0])
+            bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.08; bp.inputs["Distance"].default_value = 0.00002
+            nt.links.new(nz.outputs["Fac"], bp.inputs["Height"]); nt.links.new(bp.outputs[0], mn.inputs["Normal"])
+            aim_cam((0.06, -0.20, 0.175), (0.0, 0.0, 0.135), 100, 4.0, (0.0, -0.016, 0.135))
+            scene.view_settings.exposure -= 0.2
         else:
-            aim_cam((-0.05, -0.20, 0.03), (0.0, -0.02, 0.012), 100, 2.8, (0.0, -0.023, 0.010))
+            # straight on, so the whole etched line sits in the focal plane; f/8 for crisp letters
+            aim_cam((0.0, -0.20, 0.022), (0.0, -0.02, 0.0105), 100, 8.0, (0.0, -0.0225, 0.0105))
         render_to(OUT)
         return
     if which == "A" and "--turn" in argv:  # the object chapter: the same studio, centred, the flacon turns once
@@ -750,9 +836,17 @@ def hero(which):
             root.rotation_euler.z = math.radians(-18) + i / FRAMES * math.tau
             render_to(OUT.replace("#", f"{i:02d}"))
         return
-    if which == "A" and "--day" in argv:  # the chapters: the same shot while one day passes over it
-        for i in range(max(FRAMES, 1)):
-            a_day(i / max(FRAMES - 1, 1) if FRAMES else float(os.environ.get("DAY_T", "0")))
+    if which == "A" and "--day" in argv:  # the chapters: one room, three set-ups: wide morning, noon macro, low dusk
+        n = max(FRAMES, 1)
+        cuts = (0, round(n / 3), round(2 * n / 3), n)
+        for i in range(n):
+            if FRAMES:
+                ch = 0 if i < cuts[1] else 1 if i < cuts[2] else 2
+                k = (i - cuts[ch]) / max(cuts[ch + 1] - cuts[ch] - 1, 1)
+            else:
+                ch, k = int(os.environ.get("SHOT", "0")), float(os.environ.get("SHOT_K", "0.5"))
+            if FRAMES and os.environ.get("ONLY_SHOT") and int(os.environ["ONLY_SHOT"]) != ch: continue  # re-render one chapter
+            a_shot(ch, k)
             render_to(OUT.replace("#", f"{i:02d}"))
         return
     if which == "A" and FRAMES:  # the site maps the cursor (and the intro) onto these
@@ -789,6 +883,45 @@ def a_day(t):
         if n.type == "MATH" and n.operation == "MULTIPLY":
             n.inputs[1].default_value = a[2] + (b[2] - a[2]) * k
     scene.view_settings.exposure = a[3] + (b[3] - a[3]) * k
+
+def a_shot(ch, k):
+    """Chapter ch (0 morning, 1 noon, 2 dusk), k 0..1 inside it: light moves a little, the camera drifts a little."""
+    O = bpy.data.objects
+    O["KeyL"].hide_render = True  # the studio key would show as a streak on the floor in the wide and low shots
+    if "Fill" in O: O["Fill"].hide_render = ch != 0
+    if ch == 0:  # MORNING, the wide shot: cool, diffuse, a lot of air; the flacon small on the right third
+        a_day(0.05 + 0.2 * k)
+        sun.angle = math.radians(1.2)  # a hazy sun: soft-edged blinds
+        if "Fill" not in O:  # cool skylight from behind the camera: the room has air, the blinds stay the brightest thing
+            f = area("Fill", 1.2, 0.8, 1.0, (-0.3, -1.6, 0.6), (0.0, 0.26, 0.1), (0.78, 0.86, 1.0))
+            room = bpy.data.collections.new("RoomOnly")  # it lights the room, never mirrors as a square in the glass
+            room.objects.link(O["Wall"]); room.objects.link(O["Floor"])
+            f.light_linking.receiver_collection = room
+        O["Fill"].data.energy = float(os.environ.get("FILL_E", "40"))
+        A_WALL.inputs["Base Color"].default_value = srgb("#9A9C9A")
+        if PORTRAIT: aim_cam((0.0, -0.95, 0.16 - 0.01 * k), (0.0, 0.0, 0.105), 55, 8.0, (0, -0.02, 0.08))
+        else: aim_cam((-0.15 + 0.01 * k, -1.25, 0.11), (-0.15 + 0.01 * k, 0.0, 0.085), 70, 8.0, (0, -0.02, 0.08))
+    elif ch == 1:  # NOON, macro through the glass: the arch, the rose, refractions; the camera breathes closer
+        a_day(0.45 + 0.1 * k)
+        if PORTRAIT: aim_cam((0.014, -0.16 + 0.01 * k, 0.092), (0.0, 0.0, 0.088), 85, 3.2, (0.0, -0.012, 0.09))  # the arch, high in the frame
+        else: aim_cam((0.028, -0.17 + 0.012 * k, 0.07), (0.012, 0.0, 0.082), 85, 3.2, (0.0, -0.012, 0.075))
+    else:  # DUSK, the low shot: sun behind the flacon, long shadow towards us, dark stone, amber backlight
+        a_day(1.0)
+        O["Wall"].location.y = 0.9
+        O["Wall"].visible_shadow = False  # the low sun comes from behind the wall: only the blinds may cut it
+        A_WALL.inputs["Base Color"].default_value = srgb("#2A1A12")
+        A_STONE[1].inputs["Base Color"].default_value = srgb("#1E140F"); A_STONE[1].inputs["Roughness"].default_value = 0.3
+        d = Vector((-0.14 + 0.2 * k, 0.94, 0.30 - 0.06 * k)).normalized()
+        place_sun(d)
+        win.location = Vector((0.0, 0.0, 0.06)) + d * 0.5
+        win.scale = (0.8, 0.8, 1.0)
+        sun.energy = 9.0; sun.color = (1.0, 0.40, 0.14)
+        for n in A_CARD[0].node_tree.nodes:  # the liquid holds the last light
+            if n.type == "MATH" and n.operation == "MULTIPLY": n.inputs[1].default_value = 3.6
+        O["Wash"].hide_render = False; O["Wash"].data.energy = 2.5; O["Wash"].data.color = (1.0, 0.45, 0.22)  # a last ember on the wall
+        scene.view_settings.exposure = 0.2
+        if PORTRAIT: aim_cam((0.03, -0.42, 0.03), (0.0, 0.0, 0.075), 40, 5.6, (0, -0.02, 0.07))
+        else: aim_cam((-0.13 - 0.01 * k, -0.5, 0.03), (-0.13, 0.0, 0.06), 40, 5.6, (0, -0.02, 0.07))
 
 SWEEP = None
 def sweep_to(k):

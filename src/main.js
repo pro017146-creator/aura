@@ -373,10 +373,12 @@ addEventListener('resize', resize);
 // The first screen opens whatever happens to the films: a failed or slow frame never holds the blinds shut.
 const heroOk = await (async () => {
   try {
-    const loaded = await Promise.race([makeScene(current), wait(12000).then(() => 0)]);
+    // slow link: after 3.5 s the blinds open onto the still photograph (the film's middle frame);
+    // the film keeps loading and takes over the moment it can, without the intro sweep
+    const loaded = await Promise.race([makeScene(current), wait(3500).then(() => 0)]);
     if (!S.hero || !loaded) return false;
     const first = S.hero.blobs.findIndex(Boolean);
-    return !!(await Promise.race([S.hero.at(first), wait(4000)]));
+    return !!(await Promise.race([S.hero.at(first), wait(1500)]));
   } catch {
     return false;
   }

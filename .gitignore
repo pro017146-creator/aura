@@ -12,3 +12,7 @@ renders/
 # third-party reference images: studied locally, never published
 research/*
 !research/concepts/
+!research/hero/
+research/hero/*.png
+research/hero/*.jpg
+research/hero/*.log

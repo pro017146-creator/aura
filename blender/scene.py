@@ -583,7 +583,135 @@ def slide(k):
     for o, x in slits:
         o.location.x = x + k * 0.30
 
-if "--concept" in argv:
+# ---------------------------------------------------------------- lookdev for the campaign frames
+def lookdev():
+    """Glass that reads as glass: dispersion, faint handling marks; a deeper, cleaner rose; a richer brass."""
+    g = glass.node_tree.nodes["Principled BSDF"]
+    g.inputs["Transmission Dispersion Scale"].default_value = 0.6
+    g.inputs["Transmission Dispersion Abbe Number"].default_value = 38.0
+    nt = glass.node_tree
+    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 140.0; nz.inputs["Detail"].default_value = 6.0
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs[1].default_value, mr.inputs[2].default_value, mr.inputs[3].default_value, mr.inputs[4].default_value = 0.52, 0.8, 0.0, 0.045
+    nt.links.new(nz.outputs["Fac"], mr.inputs[0]); nt.links.new(mr.outputs[0], g.inputs["Roughness"])
+    a = liquid.node_tree.nodes["Volume Absorption"]
+    a.inputs["Color"].default_value = (0.99, 0.40, 0.36, 1)
+    a.inputs["Density"].default_value = 42.0
+    mn.inputs["Base Color"].default_value = srgb("#E2C79A")
+    mn.inputs["Roughness"].default_value = 0.12
+
+def plane(name, sx, sy, loc, rot=(0, 0, 0), mat=None):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=loc, rotation=rot)
+    o = bpy.context.object; o.name = name; o.scale = (sx, sy, 1)
+    if mat: give(o, mat)
+    return o
+
+def area(name, size, size_y, energy, loc, aim, color=(1, 0.97, 0.93), cam=False, spot=None):
+    L = bpy.data.lights.new(name, "AREA")
+    L.shape, L.size, L.size_y, L.energy, L.color = "RECTANGLE", size, size_y, energy, color
+    if spot: L.spread = math.radians(spot)
+    o = bpy.data.objects.new(name, L); scene.collection.objects.link(o)
+    o.location = loc
+    o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    o.visible_camera = cam
+    return o
+
+def aim_cam(loc, aim, lens, fstop, focus):
+    cam.lens, cam.dof.aperture_fstop = lens, fstop
+    cam_o.location = loc
+    cam_o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    cam.dof.focus_distance = (Vector(focus) - Vector(loc)).length
+
+def hero(which):
+    lookdev()
+    root.location = (0, 0, 0)
+    root.rotation_euler.z = math.radians(-18)
+    for o in strips:
+        o.location.x -= BX
+    title.hide_render = True
+    for o in win.children:
+        o.hide_render = True
+    sun.energy = 0.0
+    if which == "A":  # CINEMATIC: black stone, the flacon as large as the frame allows, backlit so the rose burns
+        sweep.hide_render = True
+        stone, sn = principled("Stone", **{"Base Color": srgb("#0E0C0B"), "Roughness": 0.2, "Coat Weight": 0.0})
+        plane("Floor", 4, 4, (0, 0, 0), mat=stone)
+        back, _ = principled("Backdrop", **{"Base Color": srgb("#2A211B"), "Roughness": 0.9})
+        plane("Wall", 4, 4, (0, 0.9, 0), (math.radians(90), 0, 0), back)
+        bg.inputs["Color"].default_value = srgb("#140F0C"); bg.inputs["Strength"].default_value = 0.02
+        # a warm pool of light on the wall right behind the glass: the liquid is lit from behind
+        area("Wash", 1.2, 0.05, 6.0, (0.04, 0.75, 0.002), (0.04, 0.9, 0.35), (1.0, 0.58, 0.38))
+        # a lit card hidden right behind the liquid, as in a pack shot: the rose glows through, the card is never seen
+        card_m, cn = principled("Card", **{"Base Color": (0, 0, 0, 1), "Emission Color": (1.0, 0.74, 0.60, 1), "Emission Strength": 2.2})
+        card = plane("Card", 0.05, 0.055, (0.006, 0.05, 0.052), (math.radians(90), 0, math.radians(-18)), card_m)
+        card.parent = None
+        # brighter at the centre, falling off to the walls: the liquid reads as depth, not as a pink sticker
+        ct = card_m.node_tree; tc = ct.nodes.new("ShaderNodeTexCoord"); gr = ct.nodes.new("ShaderNodeTexGradient")
+        gr.gradient_type = "SPHERICAL"; mul = ct.nodes.new("ShaderNodeMath"); mul.operation = "POWER"; mul.inputs[1].default_value = 1.6
+        sc = ct.nodes.new("ShaderNodeMath"); sc.operation = "MULTIPLY"; sc.inputs[1].default_value = 3.4
+        ct.links.new(tc.outputs["Object"], gr.inputs[0]); ct.links.new(gr.outputs["Fac"], mul.inputs[0])
+        ct.links.new(mul.outputs[0], sc.inputs[0]); ct.links.new(sc.outputs[0], cn.inputs["Emission Strength"])
+        for o in (area("RimL", 0.10, 0.5, 16.0, (-0.26, 0.16, 0.20), (0, 0, 0.08)),
+                  area("RimR", 0.08, 0.5, 11.0, (0.26, 0.12, 0.14), (0, 0, 0.08))):
+            o.light_linking.receiver_collection = lit  # rims draw the glass edges, never the floor
+        area("Top", 0.35, 0.16, 7.0, (0.0, 0.08, 0.40), (0, 0, 0.13))
+        area("CapL", 0.12, 0.12, 2.5, (-0.16, -0.12, 0.16), (0, 0, 0.135))
+        for o in strips:
+            o.hide_render = True
+        scene.view_settings.exposure = -0.4
+        if PORTRAIT:
+            aim_cam((0.0, -0.56, 0.05), (0.0, 0.0, 0.088), 50, 5.6, (0.0, -0.02, 0.08))
+        else:
+            aim_cam((-0.075, -0.78, 0.055), (-0.075, 0.0, 0.082), 85, 5.6, (0.0, -0.02, 0.08))
+    elif which == "B":  # EDITORIAL: hard noon sun on paper, the flacon on a stack of folded sheets, the shadow writes across the word
+        for i, (w, d, h, rz, c) in enumerate(((0.21, 0.15, 0.006, -4, "#EDE5D9"), (0.19, 0.14, 0.005, 7, "#E6DCCD"), (0.17, 0.12, 0.007, -2, "#F2ECE3"))):
+            pm, _ = principled(f"Sheet{i}", **{"Base Color": srgb(c), "Roughness": 0.9})
+            o = rounded_box(f"Sheet{i}", w, d, h, 0.0, 0.0006, 0.0, seg=1); give(o, pm)
+            o.location.z = sum(x[2] for x in ((0.006,), (0.005,), (0.007,))[:0]) if False else 0
+            o.location = (0.01 * (i - 1), 0.0, 0.006 * i)
+            o.rotation_euler.z = math.radians(rz)
+        root.location = (0, 0, 0.018)
+        big = text("Word", "AURA", 0.30, "BodoniModa-400-normal.ttf", 0.0, ink, extrude=0.00005, spacing=0.86)
+        big.location = (float(os.environ.get("BX_B", "0.0")), WALL_Y - 0.0012, 0.03)
+        place_sun(Vector((-0.42, -0.80, 0.42)).normalized())
+        sun.energy, sun.angle, sun.color = 7.5, math.radians(0.4), (1.0, 0.95, 0.88)
+        bg.inputs["Color"].default_value = srgb("#D9CDBE"); bg.inputs["Strength"].default_value = 0.22
+        scene.view_settings.exposure = 0.2
+        if PORTRAIT:
+            big.location = (-0.02, WALL_Y - 0.0012, 0.10); big.scale = (0.62, 0.62, 0.62)
+            aim_cam((0.0, -0.62, 0.17), (0.0, 0.08, 0.115), 50, 8.0, (0.0, -0.02, 0.09))
+        else:
+            aim_cam((0.05, -0.70, 0.16), (0.05, 0.10, 0.115), 60, 8.0, (0.0, -0.02, 0.09))
+    else:  # PRISM: the flacon as an optical object; a low sun behind it throws a rose caustic and a spectrum toward us
+        plaster, _ = principled("Clay", **{"Base Color": srgb("#C99A86"), "Roughness": 0.92})
+        give(sweep, plaster)
+        sweep.visible_shadow = False  # the sun comes through the backdrop, from behind the flacon
+        # the light that went through the liquid: a rose pool inside the shadow (Cycles cannot trace it through two glass walls)
+        paper_only = bpy.data.collections.new("PaperOnly"); paper_only.objects.link(sweep)
+        L = bpy.data.lights.new("Through", "SPOT")
+        L.energy, L.color, L.spot_size, L.spot_blend, L.shadow_soft_size = 0.55, (1.0, 0.42, 0.36), math.radians(22), 0.85, 0.002
+        o = bpy.data.objects.new("Through", L); scene.collection.objects.link(o)
+        o.location = (0.0, -0.035, 0.026)
+        o.rotation_euler = (Vector((-0.035, -0.13, 0.0)) - o.location).to_track_quat("-Z", "Y").to_euler()
+        o.scale = (0.55, 1.0, 1.0)
+        o.light_linking.receiver_collection = paper_only
+
+        L.energy = float(os.environ.get("THRU", "1.8"))
+        place_sun(Vector((0.18, 1.0, 0.30)).normalized())
+        sun.energy, sun.angle, sun.color = 9.0, math.radians(0.25), (1.0, 0.86, 0.72)
+        bg.inputs["Color"].default_value = srgb("#7A4E44"); bg.inputs["Strength"].default_value = 0.35
+        for o in strips:
+            o.data.energy = o["base"] * 0.25
+        scene.view_settings.exposure = -0.3
+        if PORTRAIT:
+            aim_cam((-0.015, -0.50, 0.125), (-0.01, -0.06, 0.06), 40, 8.0, (0.0, -0.02, 0.07))
+        else:
+            aim_cam((0.10, -0.62, 0.17), (0.02, -0.08, 0.05), 45, 8.0, (0.0, -0.04, 0.07))
+    render_to(OUT)
+
+if "--hero" in argv:
+    hero(argv[argv.index("--hero") + 1])
+elif "--concept" in argv:
     concept(argv[argv.index("--concept") + 1])
 elif "--macro" in argv:
     # Close details for the editorial pair: the fluted cap, and the name etched into the thick base, in blinds light

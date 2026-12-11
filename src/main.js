@@ -343,8 +343,9 @@ let sceneOn = true;   // false once the flacon section covers the photograph: no
 let lastKey = '', lastLine = '';
 function tick(t) {
   if (introDone && day.mix < 1 && S.hero) {
-    // idle: the light breathes around where it was left (the rest point until someone moves it), never walks off
-    if (!reduced && idle()) sun.target = (owner.src ? owner.at : REST) + Math.sin(t * 0.12) * 1.5;
+    // idle: the light settles exactly on a rendered frame where it was left (the rest point until someone moves it).
+    // Resting between two frames would show both arches at once, a double image.
+    if (!reduced && idle()) sun.target = Math.round(owner.src ? owner.at : REST);
     // eased, and never more than a third of a rendered frame per screen frame: a flick glides instead of jumping
     sun.pos += Math.max(-0.33, Math.min(0.33, (sun.target - sun.pos) * 0.06));
   }

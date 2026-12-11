@@ -437,6 +437,9 @@ def set_day(t):
         o.data.color = lerp((1.0, 0.97, 0.93), (1.0, 0.72, 0.5), dusk)
 
 def render_to(path):
+    for n in filter(None, os.environ.get("HIDE", "").split(",")):  # look-dev: leave named objects or lights out
+        for o in bpy.data.objects:
+            if o.name.startswith(n): o.hide_render = True
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     print("WROTE", path, flush=True)
@@ -719,7 +722,7 @@ def hero(which):
             o.hide_render = True
         # the cursor's light: one tall soft strip that only the glass and the cap see, sliding left to right
         global SWEEP
-        SWEEP = softbox("Sweep", 0.09, 0.5, (0.0, -0.30, 0.12), (0, 0, 0.09), float(os.environ.get("SWEEP_E", "8")))
+        SWEEP = softbox("Sweep", float(os.environ.get("SWEEP_W", "0.035")), 0.5, (0.0, -0.30, 0.12), (0, 0, 0.09), float(os.environ.get("SWEEP_E", "8")))
         glass_only = bpy.data.collections.new("SweepReceivers")  # the sweep lights the flacon only: no white streak on the stone
         for ob in bpy.data.objects:
             if ob.type in {"MESH", "CURVE", "FONT"} and ob.name not in {"Floor", "Wall"} and ob is not SWEEP and not ob.name.startswith(("Key", "Cap", "Fill", "Sweep")):

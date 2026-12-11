@@ -24,17 +24,6 @@ for (const [src, dst] of SETS) {
   console.log(dst, `${(total / 1e6).toFixed(1)} MB`);
 }
 
-// ingredient fragments: one sprite strip per ingredient, 12 tumbling frames side by side, with alpha
-if (existsSync('renders/ingredients')) {
-  mkdirSync('public/notes', { recursive: true });
-  for (const name of ['petal', 'peel', 'berry', 'wood', 'amber']) {
-    const out = `public/notes/${name}.webp`;
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `renders/ingredients/${name}_%02d.png`,
-      '-vf', 'scale=160:160,tile=12x1', '-frames:v', '1', '-c:v', 'libwebp', '-quality', '86', '-pix_fmt', 'yuva420p', out]);
-    console.log(out, `${(statSync(out).size / 1e3).toFixed(0)} kB`);
-  }
-}
-
 // macro details: single stills
 if (existsSync('renders/macro')) {
   mkdirSync('public/detail', { recursive: true });

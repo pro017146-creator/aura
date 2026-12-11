@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>AURA — The Architecture of Light · case</title>
+<!-- Behance case boards. Each <section> is shot as one 1920 px image by scripts/behance.mjs. -->
+<style>
+@font-face { font-family: Bodoni; src: url(../node_modules/@fontsource/bodoni-moda/files/bodoni-moda-latin-400-normal.woff2); }
+@font-face { font-family: Bodoni; font-style: italic; src: url(../node_modules/@fontsource/bodoni-moda/files/bodoni-moda-latin-400-italic.woff2); }
+@font-face { font-family: Sans; src: url(../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2); font-weight: 100 900; }
+:root { --paper: #efe8de; --ink: #1c1a17; --soft: #5a5249; --stone: #140f0c; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1920px; background: #000; font: 400 22px/1.5 Sans, sans-serif; color: var(--ink); }
+section { position: relative; width: 1920px; overflow: hidden; }
+.paper { background: var(--paper); }
+.dark { background: var(--stone); color: var(--paper); }
+.serif { font-family: Bodoni, serif; font-weight: 400; letter-spacing: -0.01em; }
+.cap { font-size: 15px; letter-spacing: 0.18em; text-transform: uppercase; }
+.soft { opacity: 0.62; }
+img { display: block; }
+.wm { fill: currentColor; display: block; }
+
+/* 1 cover */
+#cover { height: 1200px; color: var(--paper); }
+#cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+#cover .top { position: absolute; left: 96px; right: 96px; top: 72px; display: flex; justify-content: space-between; }
+#cover .wm { position: absolute; left: 92px; bottom: 250px; width: 980px; }
+#cover h1 { position: absolute; left: 96px; bottom: 150px; font-size: 54px; font-style: italic; }
+#cover .foot { position: absolute; left: 96px; right: 96px; bottom: 72px; display: flex; justify-content: space-between; }
+
+/* 2 statement */
+#intro { height: 1000px; padding: 140px 96px; display: grid; grid-template-columns: 1.25fr 1fr; gap: 120px; }
+#intro h2 { font-size: 92px; line-height: 1.02; }
+#intro dl { display: grid; gap: 34px; align-content: end; font-size: 20px; }
+#intro dt { margin-bottom: 8px; }
+
+/* full-bleed screens */
+.full { height: 1080px; } .full > img { width: 100%; height: 100%; object-fit: cover; }
+.label { position: absolute; left: 96px; bottom: 56px; color: var(--paper); }
+
+/* 4 brand */
+#brand { height: 1300px; padding: 120px 96px; }
+#brand .wm { width: 1500px; margin: 70px 0 90px; color: var(--ink); }
+#brand .row { display: grid; grid-template-columns: 300px 1fr 1fr; gap: 80px; align-items: start; }
+#brand .arch { width: 150px; height: 230px; stroke: var(--ink); stroke-width: 0.55; fill: none; }
+#brand .spec b { display: block; font-size: 120px; line-height: 1; margin: 14px 0 18px; }
+#brand .sw { display: flex; gap: 22px; margin-top: 70px; }
+#brand .sw div { width: 290px; }
+#brand .sw i { display: block; height: 140px; margin-bottom: 14px; border: 1px solid rgba(28, 26, 23, 0.12); }
+
+/* 5 product */
+#product { height: 1500px; padding: 120px 96px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 40px 56px; }
+#product h2 { grid-column: 1 / -1; font-size: 76px; line-height: 1.02; }
+#product figure { display: flex; flex-direction: column; gap: 18px; }
+#product figure img { width: 100%; height: 980px; object-fit: cover; }
+#product .arch-frame img { border-radius: 400px 400px 0 0; }
+
+/* 6 signature */
+#signature { padding: 120px 96px 130px; }
+#signature h2 { font-size: 76px; line-height: 1.02; max-width: 1100px; }
+#signature p.lede { max-width: 760px; margin: 30px 0 70px; font-size: 24px; }
+#signature .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+#signature .strip img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: 48% 55%; }
+#signature .strip span { display: block; margin-top: 14px; }
+#signature .meter { position: relative; height: 1px; background: rgba(239, 232, 222, 0.3); margin-top: 60px; }
+#signature .meter i { position: absolute; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); }
+
+/* 7 chapters */
+#chapters { padding: 120px 96px 140px; }
+#chapters h2 { font-size: 76px; margin-bottom: 70px; }
+#chapters figure { margin-bottom: 80px; } #chapters figure:last-child { margin-bottom: 0; }
+#chapters figure img { width: 100%; }
+#chapters figcaption { display: flex; justify-content: space-between; margin-top: 20px; }
+
+/* 8 mobile */
+#mobile { height: 1500px; padding: 120px 96px; }
+#mobile h2 { font-size: 76px; margin-bottom: 70px; }
+#mobile .phones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 34px; align-items: start; }
+#mobile .phones img { width: 100%; border-radius: 34px; box-shadow: 0 30px 60px rgba(28, 26, 23, 0.18); }
+#mobile .phones img:nth-child(even) { margin-top: 90px; }
+
+/* 10 credits */
+#credits { height: 900px; padding: 120px 96px; display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 90px; align-content: start; }
+#credits h2 { font-size: 64px; line-height: 1.05; }
+#credits ul { list-style: none; padding: 0; display: grid; gap: 12px; font-size: 20px; }
+#credits .note { grid-column: 1 / -1; border-top: 1px solid rgba(239, 232, 222, 0.24); padding-top: 34px; font-size: 20px; max-width: 1300px; }
+</style>
+</head>
+<body>
+
+<section id="cover">
+  <img src="../renders/hero-desktop/sun_17.png" alt="" />
+  <div class="top cap"><span>AURA — The Architecture of Light</span><span>Independent concept · 2026</span></div>
+  <svg class="wm" data-wm viewBox="0 -0.03 3.8903 1.04"></svg>
+  <h1 class="serif">The Architecture of Light</h1>
+  <div class="foot cap soft"><span>Web design · Creative development · Motion design · 3D visualisation</span><span>pro017146-creator.github.io/aura</span></div>
+</section>
+
+<section id="intro" class="paper">
+  <h2 class="serif">One flacon, one room, one day. <em>Light builds the page.</em></h2>
+  <dl>
+    <div><dt class="cap soft">Concept</dt><dd>A perfume site where light is the design language: it frames each screen, reveals the object and carries the brand mark. Scroll is the time of day; the cursor is the sun.</dd></div>
+    <div><dt class="cap soft">Made</dt><dd>Art direction, web design, 3D modelling and lighting in Blender, creative development, motion.</dd></div>
+    <div><dt class="cap soft">Honestly</dt><dd>An independent concept for a portfolio. AURA is a fictional house: no client, no product, no sales. The shop is a demo.</dd></div>
+  </dl>
+</section>
+
+<section class="full"><img src="desktop-01-hero.jpg" alt="" /></section>
+
+<section id="brand" class="paper">
+  <p class="cap soft">Brand</p>
+  <svg class="wm" data-wm viewBox="0 -0.03 3.8903 1.04"></svg>
+  <div class="row">
+    <div><svg class="arch" viewBox="0 0 10 15"><path d="M1 14V5a4 4 0 0 1 8 0v9" /></svg><p class="cap soft" style="margin-top:22px">The arch: the window inside the flacon</p></div>
+    <div class="spec"><p class="cap soft">Display</p><b class="serif">Aa <em>Aa</em></b><p>Bodoni Moda, 400 and italic. The wordmark ΛURΛ is drawn from it, its A without a crossbar.</p></div>
+    <div class="spec"><p class="cap soft">Text</p><b style="font-weight:400">Aa</b><p>Instrument Sans for labels and text: quiet, small, widely spaced in capitals.</p></div>
+  </div>
+  <div class="sw">
+    <div><i style="background:#efe8de"></i><span class="cap">Paper #EFE8DE</span></div>
+    <div><i style="background:#1c1a17"></i><span class="cap">Graphite #1C1A17</span></div>
+    <div><i style="background:#140f0c"></i><span class="cap">Stone #140F0C</span></div>
+    <div><i style="background:#c46d5c"></i><span class="cap">Rose #C46D5C</span></div>
+    <div><i style="background:#b39a68"></i><span class="cap">Brass #B39A68</span></div>
+  </div>
+</section>
+
+<section id="product" class="dark">
+  <h2 class="serif">Heavy glass, <em>quiet metal</em></h2>
+  <figure class="arch-frame"><img src="../public/detail/cap.webp" alt="" /><figcaption class="cap soft">Cap turned from solid brass, fluted like a column</figcaption></figure>
+  <figure><img src="../public/shop/shop.webp" alt="" /><figcaption class="cap soft">Flacon and box. Modelled, lit and rendered in Blender Cycles</figcaption></figure>
+</section>
+
+<section id="signature" class="dark">
+  <p class="cap soft">The signature</p>
+  <h2 class="serif">Move the light, <em>and the flacon throws its portrait on the wall.</em></h2>
+  <p class="lede soft">Light through the glass leaves a rose arch on the wall. The cursor moves the sun: the arch travels, comes into focus beside the flacon and settles behind the wordmark. On phones a finger, a slider or tilt does the same.</p>
+  <div class="strip">
+    <div><img src="../renders/hero-desktop/sun_02.png" alt="" /><span class="cap soft">Cursor left · far, soft</span></div>
+    <div><img src="../renders/hero-desktop/sun_09.png" alt="" /><span class="cap soft">Travelling</span></div>
+    <div><img src="../renders/hero-desktop/sun_17.png" alt="" /><span class="cap soft">In focus</span></div>
+    <div><img src="../renders/hero-desktop/sun_23.png" alt="" /><span class="cap soft">Cursor right · gone past</span></div>
+  </div>
+  <div class="meter"><i style="left:6%"></i><i style="left:37%"></i><i style="left:72%"></i><i style="left:99%"></i></div>
+</section>
+
+<section id="chapters" class="paper">
+  <h2 class="serif">Scroll is time: <em>three hours, three camera set-ups</em></h2>
+  <figure><img src="desktop-02-morning.jpg" alt="" /><figcaption class="cap"><span>Morning · 07:12 · top notes</span><span class="soft">Wide shot, cold light through blinds</span></figcaption></figure>
+  <figure><img src="desktop-03-noon.jpg" alt="" /><figcaption class="cap"><span>Noon · 12:40 · heart</span><span class="soft">Macro through the glass, a museum label</span></figcaption></figure>
+  <figure><img src="desktop-04-dusk.jpg" alt="" /><figcaption class="cap"><span>Dusk · 19:05 · base</span><span class="soft">Low camera, amber backlight, type in the shadow</span></figcaption></figure>
+</section>
+
+<section id="mobile" class="paper">
+  <h2 class="serif">On the phone: <em>the same light, held in the hand</em></h2>
+  <div class="phones">
+    <img src="phone-01-hero.jpg" alt="" /><img src="phone-02-morning.jpg" alt="" /><img src="phone-04-dusk.jpg" alt="" /><img src="phone-05-object.jpg" alt="" /><img src="phone-07-acquire.jpg" alt="" />
+  </div>
+</section>
+
+<section class="full"><img src="../public/finale/desktop/fin_31.webp" alt="" style="object-position:50% 60%" /><p class="label cap">Finale · the dusk light gathers into the name</p></section>
+
+<section id="credits" class="dark">
+  <h2 class="serif">AURA <em>No. 01</em></h2>
+  <ul class="soft"><li class="cap" style="opacity:1">Craft</li><li>Blender 5 Cycles, scripted scene</li><li>Light linking, gobo-drawn light portrait</li><li>Own models: flacon, cap, box, room</li></ul>
+  <ul class="soft"><li class="cap" style="opacity:1">Web</li><li>Vite, GSAP ScrollTrigger, Lenis</li><li>Rendered frame sequences on canvas</li><li>Keyboard, reduced motion, no-JS fallback</li></ul>
+  <p class="note soft">An independent concept made for a portfolio. AURA is a fictional brand: nothing here is a client project, a real product or a real result. Live site: pro017146-creator.github.io/aura</p>
+</section>
+
+<script>
+// one wordmark, drawn from the site's own outlines
+fetch('../index.html').then((r) => r.text()).then((t) => {
+  const d = t.match(/<svg class="wm[^"]*" viewBox="[^"]+"[^>]*><path d="([^"]+)"/)[1];
+  document.querySelectorAll('[data-wm]').forEach((s) => { s.innerHTML = `<path d="${d}"/>`; });
+  document.body.dataset.ready = '1';
+});
+</script>
+</body>
+</html>

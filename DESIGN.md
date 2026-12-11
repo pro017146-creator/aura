@@ -51,7 +51,7 @@ Photographs carry the colour. The UI stays paper and graphite. There are no grad
 
 | Screen | Composition | Light |
 |---|---|---|
-| Hero | monumental flacon right, wordmark bottom left; the light portrait stands behind the wordmark beside the flacon | the cursor moves the sun: the portrait travels along the wall and lands in focus |
+| Hero | monumental flacon right, wordmark bottom left; the light portrait (a rose arch with a refracted edge, no frame) stands behind the wordmark beside the flacon | the cursor moves the sun: the portrait travels along the wall and lands in focus |
 | Morning | wide shot, the flacon small in a pale room, paper page left | cold, diffuse |
 | Noon | macro through the glass; only a small museum label in the corner | pink, refracted |
 | Dusk | low camera on dark stone; the text stands in the shadow in paper colour, no panel | amber backlight |
@@ -67,7 +67,8 @@ Photographs carry the colour. The UI stays paper and graphite. There are no grad
   - The same camera crossfades between neighbouring frames.
   - A new camera set-up is a cut. The next shot is wiped in behind a thin blade of light, never dissolved, so there is no double exposure.
   - Hero to morning uses the same blade.
-- **Reveals:** each kind of element has its own: blinds closing (pages), the arch opening (object), a blind drawn up (macros), a rise (titles). No single fade-up for everything.
+- **Reveals follow each hour's light.** Morning: the low sun crosses each line left to right. Noon: the label is found through a lens, then the title rises. Dusk: the type stays still and comes up out of the shadow. The object: museum labels set down one by one. Macros: a blind drawn up. Finale: the caustic gathers into AURA. Pages close over the photograph like blinds.
+- **Left out on purpose:** a custom cursor, a glow following the pointer, magnetic buttons and falling ingredients. Each one added movement without adding to the light, so they were removed in iteration 7. The clock shows only once the day has started; the hero carries a single call to action, in the bar.
 - **Easing:** `power3.out` / `expo.out` for entrances, `none` for anything scrubbed.
 - **Reduced motion:** stills only. No films, no reveals, no mist.
 
@@ -91,3 +92,11 @@ Photographs carry the colour. The UI stays paper and graphite. There are no grad
 ## Light input
 
 One owner at a time: the slider, keys or a finger on the hero (held 6 s) outrank tilt (1.5 s), which outranks the cursor (4 s). When the owner is quiet the light breathes on its own. Tilt is switched on and off by its button only.
+
+## Shop (a demo)
+
+The size choice changes the label above the title, the price and the button together. The button carries a Demo tag; pressed, it says what would have been set aside and that nothing was charged. The note under it says AURA is a fictional house.
+
+## Version
+
+Every build names its commit in `<meta name="aura-build">` and in `/version.json`.

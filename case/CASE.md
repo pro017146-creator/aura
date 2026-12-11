@@ -34,6 +34,21 @@ One flacon, one room, one day. Light is the design language: it sets each compos
 
 ## Files
 
-- `cover.jpg`: the cover.
-- `desktop-0*.jpg` and `phone-0*.jpg`: seven screens on each device.
-- `aura-reel.mp4`: a 20-second reel.
+- `behance/01.jpg` … `behance/10.jpg`: the Behance boards, 1920 px wide, in order:
+  1. cover;
+  2. concept;
+  3. hero;
+  4. brand;
+  5. object;
+  6. the light signature;
+  7. three chapters;
+  8. phone;
+  9. finale;
+  10. credits.
+
+  They are made from `case/behance.html` by `node scripts/behance.mjs`, after `node scripts/case.mjs`.
+- `cover.jpg`: desktop hero with the phone in front.
+- `desktop-0*.jpg` (1920×1080) and `phone-0*.jpg` (390×844 @2x): seven screens on each.
+- `aura-reel.mp4`: a 23-second reel showing the light, then the scroll through the day to the shop.
+
+Behance title: **AURA — The Architecture of Light**. Fields to fill: Web design, Creative development, Motion design, 3D visualisation. Say in the description that this is an independent concept.

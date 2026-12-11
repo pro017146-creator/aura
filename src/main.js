@@ -6,11 +6,11 @@ import 'lenis/dist/lenis.css';
 import './style.css';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
 import { initMist } from './mist.js';
-import { initNotes } from './notes.js';
 import { Seq } from './frames.js';
-import { blinds, sunCursor, riseTitles, slatPages, dayLine, lampOver, magnetic } from './fx.js';
+import { blinds, riseTitles, slatPages, dayLine } from './fx.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -150,7 +150,7 @@ function steer(src, pos) {
   const free = !owner.src || now - owner.t > HOLD[owner.src];
   if (!free && RANK[src] < RANK[owner.src]) return;
   owner.src = src; owner.t = now;
-  sun.target = Math.max(0, Math.min(HERO_N - 1, pos));
+  sun.target = owner.at = Math.max(0, Math.min(HERO_N - 1, pos));
 }
 const idle = () => !owner.src || performance.now() / 1000 - owner.t > HOLD[owner.src]; // own clock: gsap's tick time is a different scale
 
@@ -343,8 +343,10 @@ let sceneOn = true;   // false once the flacon section covers the photograph: no
 let lastKey = '', lastLine = '';
 function tick(t) {
   if (introDone && day.mix < 1 && S.hero) {
-    if (!reduced && idle()) sun.target = REST + Math.sin(t * 0.12) * 2.5; // idle: the arch breathes in and out of focus
-    sun.pos += (sun.target - sun.pos) * 0.06;
+    // idle: the light breathes around where it was left (the rest point until someone moves it), never walks off
+    if (!reduced && idle()) sun.target = (owner.src ? owner.at : REST) + Math.sin(t * 0.12) * 1.5;
+    // eased, and never more than a third of a rendered frame per screen frame: a flick glides instead of jumping
+    sun.pos += Math.max(-0.33, Math.min(0.33, (sun.target - sun.pos) * 0.06));
   }
   // phone: the page covers the lower half in every chapter; desktop: the day's frames sit below the solid bar,
   // so the cap is never cut by it
@@ -399,11 +401,6 @@ ScrollTrigger.create({
   trigger: '[data-day]', start: 'top bottom', end: 'top 35%',
   onUpdate: (st) => { day.mix = st.progress; },
 });
-let dayActive = false;
-ScrollTrigger.create({
-  trigger: '[data-day]', start: 'top 45%', end: 'bottom 70%',
-  onToggle: (st) => { dayActive = st.isActive; },
-});
 ScrollTrigger.create({
   trigger: '[data-day]', start: 'top 10%', toggleClass: { targets: '.bar', className: 'is-solid' }, end: 'max',
 });
@@ -441,13 +438,28 @@ ScrollTrigger.create({
 // the hero's paper type would sit on the morning's paper photograph: it leaves as the day comes in
 gsap.to('.hero', { opacity: 0, ease: 'none', scrollTrigger: { trigger: '[data-day]', start: 'top bottom', end: 'top 55%', scrub: true } });
 if (!reduced) {
-  gsap.utils.toArray('.page').forEach((page) => {
-    gsap.from(page.querySelectorAll('.page__text, .notes__head, .notes div'), {
-      y: 24, opacity: 0, duration: 1.1, stagger: 0.07, ease: 'power3.out',
-      scrollTrigger: { trigger: page.parentElement, start: 'top 55%' },
-    });
+  // Each hour has its own entrance, taken from what its light does; nothing else on the page moves like it.
+  const lines = (el) => new SplitText(el, { type: 'lines', mask: 'lines', linesClass: 'line' }).lines;
+  const at = (id) => ({ trigger: `#${id}`, start: 'top 55%' });
+  // morning: low sun crosses the page, line by line, left to right
+  const m = document.querySelector('#morning');
+  gsap.timeline({ scrollTrigger: at('morning') })
+    .fromTo(lines(m.querySelectorAll('.page__title, .page__text')), { clipPath: 'inset(-20% 100% -20% 0)' },
+      { clipPath: 'inset(-20% 0% -20% 0)', duration: 1.6, stagger: 0.14, ease: 'power2.inOut' })
+    .from(m.querySelectorAll('.notes__head, .notes div'), { opacity: 0, duration: 1, stagger: 0.08, ease: 'none' }, 0.9);
+  // noon: the label is found through a lens, the light straight above it
+  const n = document.querySelector('#noon');
+  gsap.timeline({ scrollTrigger: at('noon') })
+    .fromTo(n.querySelector('.page__card'), { clipPath: 'circle(0% at 50% 40%)' }, { clipPath: 'circle(80% at 50% 40%)', duration: 1.5, ease: 'expo.inOut', clearProps: 'clipPath' })
+    .from(lines(n.querySelector('.page__title')), { yPercent: 110, duration: 1.1, stagger: 0.1, ease: 'expo.out' }, 0.7)
+    .from(n.querySelectorAll('.page__text, .notes div'), { opacity: 0, duration: 0.9, stagger: 0.06 }, 0.9);
+  // dusk: the type does not move, it comes up out of the shadow as the eye adjusts
+  const d = document.querySelector('#dusk');
+  gsap.from(d.querySelectorAll('.page__meta, .page__title, .page__text, .notes__head, .notes div'), {
+    opacity: 0.04, filter: 'blur(6px)', duration: 2.4, stagger: 0.16, ease: 'sine.out', clearProps: 'filter', scrollTrigger: at('dusk'),
   });
-  riseTitles('.page__title, .flacon__title, .detail__title, .acquire__title');
+  // the object: museum labels, set down one by one with a hairline drawn first
+  gsap.from('.specs li', { opacity: 0, x: -12, duration: 0.8, stagger: 0.12, ease: 'power2.out', scrollTrigger: { trigger: '.specs', start: 'top 80%' } });
   // the macro photographs open like a blind drawn up, and settle from a slight zoom
   gsap.utils.toArray('.detail__frame').forEach((f) => {
     gsap.timeline({ scrollTrigger: { trigger: f, start: 'top 85%' } })
@@ -455,14 +467,11 @@ if (!reduced) {
       .from(f.querySelector('img'), { scale: 1.18, duration: 2.2, ease: 'expo.out' }, 0);
   });
   slatPages();
-  sunCursor();
-  lampOver(document.querySelector('[data-flacon]'));
   // the object chapter opens through the arch of the flacon's window, then the arch widens into the whole screen
   gsap.fromTo('.flacon__stage', { clipPath: 'inset(16% 31% 0% 31% round 40vw 40vw 0vw 0vw)' }, {
     clipPath: 'inset(0% 0% 0% 0% round 0vw 0vw 0vw 0vw)', ease: 'none',
     scrollTrigger: { trigger: '[data-flacon]', start: 'top bottom', end: 'top top', scrub: true },
   });
-  magnetic(document.querySelector('[data-acquire]'));
   gsap.from('.acquire__still, .facts div, .acquire__row, .acquire__note', {
     y: 40, opacity: 0, duration: 1.3, stagger: 0.1, ease: 'power3.out',
     scrollTrigger: { trigger: '.acquire', start: 'top 70%' },
@@ -470,16 +479,20 @@ if (!reduced) {
 }
 
 const priceEl = document.querySelector('[data-price]');
+const sizeEl = document.querySelector('[data-size-label]');
 const buy = document.querySelector('[data-acquire]');
-document.querySelectorAll('[name="size"]').forEach((r) => r.addEventListener('change', () => {
+const sizes = document.querySelectorAll('[name="size"]');
+sizes.forEach((r) => r.addEventListener('change', () => {
   priceEl.textContent = r.value;
+  sizeEl.textContent = r.dataset.label;
   delete buy.dataset.done;
   buy.firstElementChild.textContent = 'Add to bag';
 }));
+// a demo: the button only says what would have been set aside, and that nothing was
 buy.addEventListener('click', () => {
-  const size = document.querySelector('[name="size"]:checked').dataset.size;
+  const r = document.querySelector('[name="size"]:checked');
   buy.dataset.done = '';
-  buy.firstElementChild.textContent = `${size} added — demo only`;
+  buy.firstElementChild.textContent = `${r.dataset.size}, € ${r.value} · not charged`;
 });
 
 // ---------- start ----------
@@ -504,7 +517,6 @@ if (still.complete && !still.naturalWidth) noPhoto(); else still.addEventListene
 gsap.ticker.add(tick);
 if (!reduced) {
   initMist({ frame: () => HERO_DIM[current], kind: () => current });
-  engaged.then(() => initNotes(() => ({ active: dayActive, progress: day.progress })));
 }
 
 const ui = '.hero__cue'; // the bar is never hidden: navigation does not wait for the intro

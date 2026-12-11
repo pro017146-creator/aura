@@ -8,7 +8,7 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 844], [430, 932], [844, 390]
   await p.goto(url); await p.waitForTimeout(5500);
   const r = await p.evaluate(() => {
     const q = (s) => { const e = document.querySelector(s); if (!e || e.hidden) return null; const b = e.getBoundingClientRect(); return b.width ? [b.left, b.top, b.right, b.bottom] : null; };
-    const els = { title: q('.hero__title'), kicker: q('.hero__kicker'), cue: q('.hero__cue'), line: q('.hero__line'), buy: q('.hero__buy'), bar: q('.bar') };
+    const els = { title: q('.hero__title'), kicker: q('.hero__kicker'), cue: q('.hero__cue'), line: q('.hero__line'), bar: q('.bar') };
     const hits = []; const n = Object.keys(els);
     for (let i = 0; i < n.length; i++) for (let j = i + 1; j < n.length; j++) {
       const a = els[n[i]], c = els[n[j]];

@@ -139,7 +139,8 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 844], [768, 1024], [1440, 90
       const name = `${el.className.split(' ')[0]}#${el.closest('section')?.id || ''}`;
       const over = el.scrollHeight - el.clientHeight > 2;
       // cut: content that does not fit and cannot be reached, or a panel taller than the screen
-      if ((over && getComputedStyle(el).overflowY !== 'auto') || r.height > innerHeight + 2) cut.push(name);
+      const pinned = /sticky|fixed/.test(getComputedStyle(el).position); // a panel in the page's own flow may be taller than the screen
+      if ((over && getComputedStyle(el).overflowY !== 'auto') || (pinned && r.height > innerHeight + 2)) cut.push(name);
       else if (over) inner.push(name); // fits only by scrolling inside its panel
     }
     return {

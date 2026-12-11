@@ -7,7 +7,7 @@ for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768], [1440, 900], [1920,
   await p.goto(url); await p.mouse.move(w * 0.5, h * 0.5); await p.waitForTimeout(3500);
   const hit = await p.evaluate(() => {
     const r = (s) => document.querySelector(s).getBoundingClientRect();
-    const boxes = ['.hero__line', '.hero__buy', '.hero__title', '.hero__kicker', '.hero__cue'].map((s) => [s, r(s)]);
+    const boxes = ['.hero__line', '.hero__title', '.hero__kicker', '.hero__cue'].map((s) => [s, r(s)]);
     const out = [];
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const [a, A] = boxes[i], [c, C] = boxes[j];

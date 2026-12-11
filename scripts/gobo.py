@@ -86,3 +86,20 @@ img = glass[..., None] * np.array([1.0, 0.92, 0.84]) + arch_l[..., None] * rose
 img[..., 0] += blk_edge(-4) * 0.55; img[..., 1] += blk_edge(0) * 0.45; img[..., 2] += blk_edge(4) * 0.5
 save(img, "gobo_arch_5")
 print("5 ok")
+
+# 6 (iteration 7): the same portrait without the block's rectangle, which read as a stand behind the flacon.
+# What is left of the glass is a soft spill around the arch; the arch's edge is bent by the thick glass
+# (low-frequency wobble, never a pattern), its foot is brighter where the light passes the heavy base,
+# and only the rim splits into colour, as real refraction does.
+wob = (smooth_noise(4, 3, 11) - 0.5) * 22, (smooth_noise(3, 4, 12) - 0.5) * 14
+ma6 = arch_mask(*wob)
+side = 0.82 + 0.3 * np.clip(1 - np.mgrid[0:N, 0:N][1] / N * 1.4, 0, 1)  # the sun comes from the left: that side burns a little hotter
+foot = 1 + 0.55 * np.clip((y - 0.78) / 0.14, 0, 1) * np.clip((0.93 - y) / 0.03, 0, 1)  # the base's band of light
+streak = 1 + 0.05 * (smooth_noise(2, 40, 13) - 0.5)  # faint vertical refraction from the fluted walls
+core = ma6 * pool * side * foot * streak * (0.6 + 0.4 * low)
+spill = blur(ma6, 70) * 0.13 * (0.7 + 0.6 * low)
+img6 = core[..., None] * rose + spill[..., None] * np.array([1.0, 0.8, 0.68])
+for c, dx in ((0, -5), (1, 0), (2, 5)):
+    img6[..., c] += rim_of(arch_mask(wob[0] + dx, wob[1]), 7) * (0.38, 0.22, 0.26)[c]
+save(img6, "gobo_arch_6")
+print("6 ok")

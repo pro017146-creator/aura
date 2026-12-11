@@ -57,24 +57,7 @@ html.js .blinds { animation: aura-gone 0.6s 2.6s forwards; } /* a stalled or mis
 }
 .blinds__count b { font-weight: 400; color: var(--paper); font-variant-numeric: tabular-nums; }
 
-/* the sun as a cursor */
-.has-cursor, .has-cursor * { cursor: none !important; }
-.cursor {
-  position: fixed; z-index: 9; left: 0; top: 0; pointer-events: none;
-}
-.cursor__ring {
-  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 160, 0.9) 0 28%, rgba(255, 196, 130, 0.25) 30%, rgba(255, 196, 130, 0) 70%);
-  border: 1px solid rgba(28, 26, 23, 0.55);
-  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.1, 1), background-color 0.3s, opacity 0.3s;
-}
-.cursor[data-mode="link"] .cursor__ring { transform: scale(0.55); background: var(--ink); }
-.cursor[data-mode="label"] .cursor__ring { transform: scale(3.6); border-color: rgba(28, 26, 23, 0.35); }
-.cursor[data-mode="gone"] { opacity: 0; }
-.cursor__label {
-  position: absolute; left: 44px; top: -7px; white-space: nowrap;
-  font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink);
-}
+html[data-over-glass] { cursor: pointer; } /* the glass answers a press with a spray */
 
 /* masked lines for rising headlines */
 .line { padding-bottom: 0.06em; }
@@ -84,7 +67,7 @@ html.js .blinds { animation: aura-gone 0.6s 2.6s forwards; } /* a stalled or mis
 }
 
 .bar {
-  position: fixed; z-index: 4; top: 0; left: 0; right: 0;
+  position: fixed; z-index: 9; /* above the opening blinds: navigation is there from the first paint */ top: 0; left: 0; right: 0;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline;
   padding: 28px var(--pad);
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
@@ -117,8 +100,6 @@ main > :not(.hero) { position: relative; z-index: 3; } /* every later page sits 
 .bar:not(.is-solid) { --ink: var(--paper); color: var(--paper); }
 html.no-photo .hero { background: #16110e; } /* the photograph failed: the type stays paper on stone */
 .bar:not(.is-solid) .bar__cta:hover, .bar:not(.is-solid) .bar__cta:focus-visible { color: #1c1a17; }
-html:not(.past-hero) .cursor { --ink: var(--paper); }
-html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
 /* Hero "Cinematic": the word AURA is as heavy as the flacon; left half type, right half glass */
 .hero__title {
   position: absolute; left: var(--pad); bottom: 17vh; margin: 0;
@@ -152,13 +133,6 @@ html:not(.past-hero) .cursor__ring { border-color: rgba(239, 232, 222, 0.6); }
 html:not(.js) .hero__meter { display: none; }
 html.js .hero__cue { opacity: 0; animation: aura-show 0s 4s forwards; } /* only the cue waits; the bar is there at once */
 html:not(.js) .finale__line { opacity: 1; }
-.hero__buy { /* the CTA is a word, a long rule and the price */
-  display: inline-flex; align-items: baseline; gap: 18px; white-space: nowrap;
-  font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em;
-}
-.hero__buy i { display: inline-block; width: 96px; height: 1px; background: currentColor; transform: translateY(-3px) scaleX(0.7); transform-origin: left; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.1, 1); }
-.hero__buy:hover i, .hero__buy:focus-visible i { transform: translateY(-3px) scaleX(1); }
-.hero__buy b { font: 400 22px var(--serif); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 .bar__cta { padding: 6px 12px; margin: -7px 0; border: 1px solid var(--ink); border-radius: 999px; }
 .bar nav a.bar__cta::after { display: none; }
 .bar__cta:hover, .bar__cta:focus-visible { background: var(--ink); color: var(--paper); }
@@ -187,7 +161,7 @@ html.motion .chapter:not(.chapter--open) .page:not(.is-shut), html.motion .chapt
   mask-image: repeating-linear-gradient(to bottom, #000 0, #000 calc(var(--slat, 1) * 28px), transparent calc(var(--slat, 1) * 28px), transparent 28px);
 }
 .page {
-  position: sticky; top: 0; height: 100svh; width: min(42vw, 640px);
+  position: sticky; top: 0; height: 100svh; width: min(42vw, 760px); /* wide enough for "Amber dust," on one line at 1920 */
   display: flex; flex-direction: column;
   padding: 120px var(--pad) 8vh;
   background: var(--paper); border-right: 1px solid var(--hair);
@@ -231,11 +205,6 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__turn { display: no
 .flacon__canvas, .flacon__still { -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent); mask-image: radial-gradient(closest-side, #000 82%, transparent); }
 .flacon__canvas:active { cursor: grabbing; }
 /* a warm lamp that follows the pointer over the close-up */
-.flacon__glow {
-  position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: soft-light;
-  --mx: 60; --my: 45;
-  background: radial-gradient(circle at calc(var(--mx) * 1%) calc(var(--my) * 1%), rgba(255, 226, 180, 0.95), rgba(255, 210, 150, 0.35) 18%, transparent 42%);
-}
 .flacon__title { margin: 0 0 40px; }
 .specs { list-style: none; padding: 0; max-width: 46ch; }
 .specs li { display: grid; grid-template-columns: 3em 1fr; padding: 12px 0; border-top: 1px solid rgba(239, 232, 222, 0.2); }
@@ -319,6 +288,7 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__turn { display: no
   transition: color 0.6s cubic-bezier(0.2, 0.7, 0.1, 1);
 }
 .acquire__btn span { position: relative; z-index: 1; }
+.acquire__btn small { position: relative; z-index: 1; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; border: 1px solid currentColor; border-radius: 99px; padding: 2px 8px; }
 /* hover: evening light rises through the button */
 .acquire__btn::before {
   content: ""; position: absolute; inset: 0; z-index: 0; background: var(--ink);
@@ -393,7 +363,6 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__turn { display: no
 }
 @media (max-width: 760px) { .chapter--dark .page { background: #140d0a; } }
 
-.notes-fall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 .mist { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
 .lede div, .eyebrow div { will-change: transform, filter; }
 
@@ -431,3 +400,6 @@ html:not(.motion) .flacon__canvas, html:not(.motion) .flacon__turn { display: no
   .flacon__hint { display: none; }
   .flacon__turn { position: absolute; right: var(--pad); bottom: 12px; margin: 0; z-index: 2; } /* over the photograph: the column keeps its height */
 }
+/* the clock tells the day's time: before the day starts there is nothing to tell */
+html:not(.past-hero) .clock { opacity: 0; }
+.clock { transition: opacity 0.6s; }

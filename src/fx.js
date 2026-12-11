@@ -1,5 +1,5 @@
-// Small motion layer on top of the rendered photographs: blinds that open the site, the sun as a cursor,
-// type that rises out of a mask, pages that close over the picture like blinds, a day line, a magnetic button.
+// Small motion layer on top of the rendered photographs: blinds that open the site,
+// type that rises out of a mask, pages that close over the picture like blinds, a day line.
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
@@ -12,6 +12,8 @@ const SLATS = 16;
 export function blinds() {
   const el = document.querySelector('[data-blinds]');
   const slats = Array.from({ length: SLATS }, () => el.appendChild(document.createElement('i')));
+  // half open from the first paint: the first thing seen is the flacon through the blinds, never an empty screen
+  gsap.set(slats, { rotateX: -64 });
   return {
     open(reduced) {
       if (reduced) { el.remove(); return gsap.timeline(); }
@@ -23,40 +25,6 @@ export function blinds() {
   };
 }
 
-// A small sun follows the pointer; it says what a press or a drag will do.
-export function sunCursor() {
-  if (!matchMedia('(pointer: fine)').matches) return;
-  document.documentElement.classList.add('has-cursor');
-  const el = document.createElement('div');
-  el.className = 'cursor';
-  el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = '<span class="cursor__ring"></span><span class="cursor__label"></span>';
-  document.body.append(el);
-  const label = el.querySelector('.cursor__label');
-  const x = gsap.quickTo(el, 'x', { duration: 0.35, ease: 'power3.out' });
-  const y = gsap.quickTo(el, 'y', { duration: 0.35, ease: 'power3.out' });
-  let px = -100, py = -100;
-  const read = () => {
-    const t = document.elementFromPoint(px, py)?.closest('[data-cursor], a, button');
-    const word = document.documentElement.hasAttribute('data-over-glass') ? 'Press' : t?.dataset.cursor || '';
-    el.dataset.mode = word ? 'label' : t ? 'link' : '';
-    if (label.textContent !== word) label.textContent = word;
-  };
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    px = e.clientX; py = e.clientY;
-    x(px); y(py);
-    read();
-  });
-  addEventListener('scroll', () => { // the page moves under a still pointer
-    document.documentElement.removeAttribute('data-over-glass');
-    read();
-  }, { passive: true });
-  document.addEventListener('pointerleave', () => { el.dataset.mode = 'gone'; });
-  addEventListener('pointerdown', () => gsap.fromTo(el.querySelector('.cursor__ring'), { scale: 0.7 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.5)' }));
-}
-
-// Headlines rise line by line out of a mask.
 export function riseTitles(selector) {
   gsap.utils.toArray(selector).forEach((h) => {
     const split = new SplitText(h, { type: 'lines', mask: 'lines', linesClass: 'line' });
@@ -93,31 +61,3 @@ export function dayLine() {
   };
 }
 
-// The cursor lights the flacon close-up like a hand-held lamp.
-export function lampOver(section) {
-  const glow = section.querySelector('.flacon__glow');
-  if (!glow || !matchMedia('(pointer: fine)').matches) return;
-  const mx = gsap.quickTo(glow, '--mx', { duration: 0.8, ease: 'power3.out' });
-  const my = gsap.quickTo(glow, '--my', { duration: 0.8, ease: 'power3.out' });
-  section.addEventListener('pointermove', (e) => {
-    const r = glow.getBoundingClientRect();
-    mx(((e.clientX - r.left) / r.width) * 100);
-    my(((e.clientY - r.top) / r.height) * 100);
-  });
-  section.addEventListener('pointerenter', () => gsap.to(glow, { opacity: 1, duration: 0.6 }));
-  section.addEventListener('pointerleave', () => gsap.to(glow, { opacity: 0, duration: 0.8 }));
-}
-
-// The button leans towards the pointer.
-export function magnetic(el, pull = 0.35) {
-  if (!matchMedia('(pointer: fine)').matches) return;
-  const x = gsap.quickTo(el, 'x', { duration: 0.6, ease: 'power3.out' });
-  const y = gsap.quickTo(el, 'y', { duration: 0.6, ease: 'power3.out' });
-  const zone = el.parentElement;
-  zone.addEventListener('pointermove', (e) => {
-    const r = el.getBoundingClientRect();
-    x((e.clientX - (r.left + r.width / 2)) * pull);
-    y((e.clientY - (r.top + r.height / 2)) * pull);
-  });
-  zone.addEventListener('pointerleave', () => { x(0); y(0); });
-}
